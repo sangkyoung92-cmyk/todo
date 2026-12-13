@@ -21,7 +21,7 @@ function normalizeDateNotes(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
 
   return Object.entries(value).reduce((acc, [dateKey, note]) => {
-    if (!DATE_KEY_PATTERN.test(dateKey)) return acc;
+    if (!DATE_KEY_PATTERN.test(dateKey.replace(/^life-/, ''))) return acc;
 
     const text = typeof note === 'string' ? note.trim() : String(note?.text || '').trim();
     if (!text) return acc;

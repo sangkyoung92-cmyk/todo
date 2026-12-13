@@ -1,3 +1,4 @@
+import { areaOf, entriesIn } from './areas.js';
 import {
   buildTodoSectionsFromSchedule,
   getMostRecentScheduledDate,
@@ -60,12 +61,13 @@ export function addTask(state, payload, helpers = {}) {
   const todo = {
     id: uid(),
     text: clean,
+    area: areaOf(payload),
     projectName: (payload.projectName || '').trim(),
     description: (payload.description || '').trim(),
     done: false,
     sourceNoteId: payload.sourceNoteId || null,
     difficulty: payload.difficulty || '중',
-    deadline: payload.deadline || getMostRecentScheduledDate(state.scheduleEntries) || null,
+    deadline: payload.deadline || getMostRecentScheduledDate(entriesIn(state, areaOf(payload))) || null,
     completedAt: null,
     createdAt: now,
     updatedAt: now,
@@ -208,6 +210,7 @@ export function editTask(state, todoId, patch, helpers = {}) {
   if (!nextText) return false;
 
   todo.text = nextText;
+  if (patch.area) todo.area = areaOf(patch);
   if (Object.prototype.hasOwnProperty.call(patch, 'projectName')) {
     todo.projectName = (patch.projectName || '').trim();
   }

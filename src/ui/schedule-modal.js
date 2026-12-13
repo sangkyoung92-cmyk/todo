@@ -4,6 +4,7 @@ import {
   setDateInputValue,
 } from '../utils/date-input.js';
 
+const areaInput = document.getElementById('task-area');
 const overlay = document.getElementById('schedule-modal-overlay');
 const modal = document.getElementById('schedule-modal');
 const cancelBtn = document.getElementById('schedule-modal-cancel');
@@ -27,9 +28,10 @@ function setDiff(diff) {
 
 function openModal(defaults = {}) {
   const hasPrefilledText = typeof defaults.text === 'string' && defaults.text.trim().length > 0;
-  const modalTitle = defaults.title || (hasPrefilledText ? '\uC5C5\uBB34 \uC218\uC815' : '\uC5C5\uBB34 \uCD94\uAC00');
+  const modalTitle = defaults.title || (hasPrefilledText ? '할 일 \uC218\uC815' : '할 일 \uCD94\uAC00');
   const submitLabel = defaults.submitLabel || (hasPrefilledText ? '\uC800\uC7A5' : '\uCD94\uAC00');
 
+  areaInput.value = document.querySelector('[data-area][aria-pressed="true"]')?.dataset.area || 'work';
   projectInput.value = defaults.projectName || '';
   textInput.value = defaults.text || '';
   descriptionInput.value = defaults.description || '';
@@ -69,6 +71,7 @@ function submit() {
   closeModal({
     projectName: projectInput.value.trim(),
     text,
+    area: areaInput.value,
     deadline,
     difficulty: selectedDiff,
     description: descriptionInput.value.trim(),

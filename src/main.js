@@ -1,3 +1,4 @@
+import { todayKey } from './utils/date-utils.js';
 import { initializeStorage } from './state/persistence.js';
 import {
   load,
@@ -46,8 +47,8 @@ import { exportToObsidian } from './export/obsidian.js';
 import {
   renderSchedule,
   initScheduleNav,
-  addScheduleTask,
-} from './ui/schedule.js?v=20260715-remove-ai-ref-settings1';
+  addScheduleTask, activeArea, selectArea,
+} from './ui/schedule.js';
 import { showScheduleModal } from './ui/schedule-modal.js';
 
 await initializeStorage('onenote_mvp_v2');
@@ -177,8 +178,8 @@ function setTodoPanelCollapsed(isCollapsed) {
   notesLayoutEl?.classList.toggle('todo-panel-collapsed', isCollapsed);
   if (toggleTodoPanelBtn) {
     toggleTodoPanelBtn.textContent = isCollapsed ? '‹' : '›';
-    toggleTodoPanelBtn.setAttribute('aria-label', isCollapsed ? '업무 목록 펼치기' : '업무 목록 접기');
-    toggleTodoPanelBtn.title = isCollapsed ? '업무 목록 펼치기' : '업무 목록 접기';
+    toggleTodoPanelBtn.setAttribute('aria-label', isCollapsed ? '할 일 목록 펼치기' : '할 일 목록 접기');
+    toggleTodoPanelBtn.title = isCollapsed ? '할 일 목록 펼치기' : '할 일 목록 접기';
     toggleTodoPanelBtn.setAttribute('aria-expanded', String(!isCollapsed));
   }
 }
@@ -197,9 +198,9 @@ addScheduleTaskBtn?.addEventListener('click', async () => {
     result.deadline,
     result.difficulty,
     result.projectName || '',
-    result.description || '',
+    result.description || '', result.area,
   );
-  rerender();
+  selectArea(result.area);
 });
 
 
@@ -361,7 +362,7 @@ function addExtractedTodos(todoItems, sourceNoteId) {
   let addedCount = 0;
   todoItems.forEach((todoItem) => {
     const todoText = (todoItem.text || '').trim();
-    const isDup = state.todos.some((t) => t.text === todoText);
+    const isDup = state.todos.some((t) => (t.area || 'work') === activeArea && t.text === todoText);
     if (!todoText || isDup) return;
 
     addTodo(
@@ -429,7 +430,7 @@ async function addTodosFromCurrentNote() {
 
     const addedCount = addExtractedTodos(todos, note.id);
     if (addedCount === 0) {
-      alert('새로 추가할 할 일이 없습니다. 이미 업무 목록에 있는 항목은 제외했습니다.');
+      alert('새로 추가할 할 일이 없습니다. 이미 할 일 목록에 있는 항목은 제외했습니다.');
       return;
     }
 
@@ -477,7 +478,7 @@ async function extractTodosFromCurrentNote() {
     const addedCount = addExtractedTodos(todos, note.id);
 
     if (addedCount === 0) {
-      alert('추출된 새 할 일이 없습니다. 이미 업무 목록에 있는 항목은 제외했습니다.');
+      alert('추출된 새 할 일이 없습니다. 이미 할 일 목록에 있는 항목은 제외했습니다.');
     } else {
       alert(`할 일 ${addedCount}개를 추가했습니다.`);
       rerender();
@@ -1462,6 +1463,8 @@ syncStatusEl.addEventListener('click', () => {
 });
 
 // Auth
+import { installRecordQuestions } from './ai/records.js';
+const closeRecords=installRecordQuestions(()=>activeArea);
 let currentAuthUser = null;
 let authLanding = null;
 let pendingLandingMigration = false;
@@ -1554,6 +1557,7 @@ authLanding = initAuthLanding({
 });
 authLanding.show();
 onAuthChange(async (user) => {
+  closeRecords();
   currentAuthUser = user;
   renderAuthArea(user);
   if (user) {
@@ -1569,6 +1573,16 @@ onAuthChange(async (user) => {
     }
     await loadFromCloud(rerender);
     authLanding?.hide();
+    if (location.hash === '#life') {
+      history.replaceState(null, '', location.pathname + location.search);
+      applyAppMode('schedule');
+      selectArea('life');
+      const result = await showScheduleModal({ title: '하루 기록에서 복사한 할 일을 붙여넣으세요', deadline: todayKey() });
+      if (result) {
+        addScheduleTask(result.text, result.deadline, result.difficulty, result.projectName, result.description, result.area);
+        selectArea(result.area);
+      }
+    }
   } else {
     setCurrentUser(null);
     authLanding?.show();

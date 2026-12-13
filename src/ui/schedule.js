@@ -58,6 +58,16 @@ let onRenderCallback = null;
 let taskFilter = 'active';
 let monthOverflowResizeBound = false;
 let selectedDayNoteDate = null;
+import { areaOf, entriesIn, bindAreas } from '../../packages/schedule-core/areas.js';
+export let activeArea = 'work';
+const noteKey = date => activeArea === 'life' ? 'life-' + date : date;
+export const selectArea = bindAreas(area => {
+  flushDayNoteSave();
+  selectedDayNoteDate = null;
+  activeArea = area;
+  rerenderSchedule();
+});
+
 let dayNoteSaveTimer = null;
 let dayNoteEventsBound = false;
 
@@ -88,7 +98,7 @@ function ensureDateNotes() {
 }
 
 function getDayNoteText(dateKey) {
-  const note = ensureDateNotes()[dateKey];
+  const note = ensureDateNotes()[noteKey(dateKey)];
   if (!note) return '';
   return typeof note === 'string' ? note : (note.text || '');
 }
@@ -121,7 +131,7 @@ function formatDayNoteTitle(dateKey) {
 }
 
 function getDateEntryStats(dateKey) {
-  const entries = state.scheduleEntries.filter((entry) => entry.date === dateKey);
+  const entries = entriesIn(state, activeArea).filter((entry) => entry.date === dateKey);
   return {
     total: entries.length,
     done: entries.filter((entry) => entry.done).length,
@@ -142,8 +152,8 @@ function renderDayNotePanel() {
   scheduleDayNotePanelEl.hidden = false;
   scheduleDayNoteTitleEl.textContent = formatDayNoteTitle(selectedDayNoteDate);
   scheduleDayNoteSummaryEl.textContent = stats.total > 0
-    ? `업무 ${stats.done}/${stats.total} 완료`
-    : '배정된 업무 없음';
+    ? `할 일 ${stats.done}/${stats.total} 완료`
+    : '배정된 할 일 없음';
 
   if (document.activeElement !== scheduleDayNoteInputEl) {
     scheduleDayNoteInputEl.value = text;
@@ -184,17 +194,17 @@ function commitDayNoteText() {
   const notes = ensureDateNotes();
 
   if (!text) {
-    if (!notes[dateKey]) {
+    if (!notes[noteKey(dateKey)]) {
       renderDayNotePanel();
       return;
     }
-    delete notes[dateKey];
+    delete notes[noteKey(dateKey)];
   } else {
     if (current === text) {
       renderDayNotePanel();
       return;
     }
-    notes[dateKey] = {
+    notes[noteKey(dateKey)] = {
       text,
       updatedAt: nowISO(),
     };
@@ -263,8 +273,9 @@ function syncFilterButtons() {
   });
 }
 
-export function addScheduleTask(text, deadline, difficulty, projectName = '', description = '') {
+export function addScheduleTask(text, deadline, difficulty, projectName = '', description = '', area = activeArea) {
   const todoId = addCoreTask(state, {
+    area,
     text,
     projectName,
     description,
@@ -371,6 +382,7 @@ async function editTask(todoId) {
 
   if (!editCoreTask(state, todoId, {
     text: nextText,
+    area: result.area,
     projectName: result.projectName || '',
     description: result.description || '',
     difficulty: result.difficulty || '중',
@@ -489,10 +501,10 @@ export function renderTaskListInto(targetEl, onRender = rerenderSchedule, option
 
   const {
     draggable = true,
-    emptyMessage = '업무가 없습니다.<br>+ 업무 버튼으로 추가해보세요.',
+    emptyMessage = '할 일가 없습니다.<br>+ 할 일 버튼으로 추가해보세요.',
   } = options;
 
-  let todos = state.todos;
+  let todos = state.todos.filter(t => areaOf(t) === activeArea);
   if (taskFilter === 'active') todos = todos.filter((todo) => !todo.done);
   if (taskFilter === 'done') todos = todos.filter((todo) => todo.done);
   syncFilterButtons();
@@ -550,8 +562,8 @@ export function renderTaskListInto(targetEl, onRender = rerenderSchedule, option
               <span class="schedule-task-name" data-action="edit-text" title="${escapeHtml(todo.text)}">${escapeHtml(todo.text)}</span>
             </div>
             <div class="schedule-task-actions">
-              <button class="schedule-task-edit" data-action="edit-inline" data-todo-id="${todo.id}" title="텍스트 수정">${editIconSvg()}</button>
-              <button class="schedule-task-delete" data-action="delete" data-todo-id="${todo.id}" title="업무 삭제">${trashIconSvg()}</button>
+              <button class="schedule-task-edit" data-action="edit-inline" data-todo-id="${todo.id}" title="할 일과 분류 수정">${editIconSvg()}</button>
+              <button class="schedule-task-delete" data-action="delete" data-todo-id="${todo.id}" title="할 일 삭제">${trashIconSvg()}</button>
             </div>
           </div>
           <div class="schedule-task-meta">
@@ -602,7 +614,7 @@ function bindTaskListEvents(targetEl, onRender, options = {}) {
   targetEl.querySelectorAll('[data-action="delete"]').forEach((el) => {
     el.addEventListener('click', (event) => {
       event.stopPropagation();
-      if (!confirm('이 업무를 삭제할까요?')) return;
+      if (!confirm('이 할 일을 삭제할까요?')) return;
       deleteTask(el.dataset.todoId);
       onRender();
     });
@@ -661,6 +673,7 @@ function bindTaskListEvents(targetEl, onRender, options = {}) {
 }
 
 export function renderWeekView() {
+  const visibleEntries = entriesIn(state, activeArea);
   if (!scheduleCalendarBodyEl || !scheduleRangeLabelEl) return;
 
   const monday = fromDateKey(state.scheduleWeekStart);
@@ -678,7 +691,7 @@ export function renderWeekView() {
     const dayIndex = date.getDay();
     const weekdayClass = dayIndex === 0 ? 'sunday' : dayIndex === 6 ? 'saturday' : '';
     const holidayName = getHolidayName(date);
-    const entries = state.scheduleEntries.filter((entry) => entry.date === dateKey);
+    const entries = visibleEntries.filter((entry) => entry.date === dateKey);
 
     let chipsHtml = '';
     if (entries.length === 0) {
@@ -718,6 +731,7 @@ export function renderWeekView() {
 }
 
 export function renderMonthView() {
+  const visibleEntries = entriesIn(state, activeArea);
   if (!scheduleCalendarBodyEl || !scheduleRangeLabelEl) return;
 
   const [year, month] = state.scheduleMonth.split('-').map(Number);
@@ -746,7 +760,7 @@ export function renderMonthView() {
       const dayIndex = date.getDay();
       const weekdayClass = dayIndex === 0 ? 'sunday' : dayIndex === 6 ? 'saturday' : '';
       const holidayName = getHolidayName(date);
-      const entries = state.scheduleEntries.filter((entry) => entry.date === dateKey);
+      const entries = visibleEntries.filter((entry) => entry.date === dateKey);
       const renderableEntries = entries
         .map((entry) => ({
           entry,
@@ -911,7 +925,7 @@ function initCalendarEventDelegation() {
     rerenderSchedule();
   });
 
-  // ── 더블클릭: 일정 편집 / 새 업무 추가 ──────────────
+  // ── 더블클릭: 일정 편집 / 새 할 일 추가 ──────────────
   scheduleCalendarBodyEl.addEventListener('dblclick', async (event) => {
     const chip = event.target.closest('.cal-chip, .month-chip');
     if (chip) {
@@ -932,9 +946,9 @@ function initCalendarEventDelegation() {
       result.deadline || dateKey,
       result.difficulty || '중',
       result.projectName || '',
-      result.description || '',
+      result.description || '', result.area,
     );
-    rerenderSchedule();
+    selectArea(result.area);
   });
 }
 
@@ -1038,6 +1052,7 @@ export function renderSchedule(onRender) {
 }
 
 export function initScheduleNav(onRender) {
+  onRenderCallback = onRender;
   // 달력 이벤트 위임 초기화 (한 번만 등록)
   initCalendarEventDelegation();
   initDayNotePanelEvents();

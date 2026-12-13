@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>정리노트</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='7' y='4' width='18' height='24' rx='3' fill='%23e4f4f1' stroke='%230f766e' stroke-width='2'/%3E%3Cpath d='M12 4v24' stroke='%230f766e' stroke-width='2'/%3E%3Cpath d='M16 12h6M16 17h6M16 22h4' stroke='%230b5f59' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="styles.css?v=20260715-remove-ai-ref-settings1" />
+    <link rel="stylesheet" href="styles.css?v=records-3" />
   </head>
   <body class="auth-required">
     <section id="landing-page" class="landing-page" aria-live="polite">
@@ -49,6 +49,7 @@
         <nav class="app-mode-tabs" aria-label="앱 모드">
           <button class="app-mode-tab active" data-mode="notes">노트</button>
           <button class="app-mode-tab" data-mode="schedule">스케줄</button>
+          <button id="records-open" type="button">기록 AI</button>
         </nav>
       </div>
       <div class="topbar-right">
@@ -174,14 +175,15 @@
       <div class="schedule-workspace">
         <aside class="schedule-sidebar">
           <div class="schedule-sidebar-head">
-            <h2>업무 목록</h2>
+            <h2>할 일 목록</h2>
             <div class="schedule-sidebar-actions">
               <button id="add-schedule-task-btn" class="add-btn">
                 <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a1 1 0 011 1v4h4a1 1 0 110 2H9v4a1 1 0 11-2 0V9H3a1 1 0 110-2h4V3a1 1 0 011-1z"/></svg>
-                업무
+                할 일
               </button>
             </div>
           </div>
+          <div class="area-tabs" role="group" aria-label="할 일 분류"><button type="button" data-area="work" aria-pressed="true">업무</button><button type="button" data-area="life" aria-pressed="false">일상</button></div>
           <div class="schedule-filter-bar">
             <button class="schedule-filter-btn" data-filter="all">전체</button>
             <button class="schedule-filter-btn active" data-filter="active">진행중</button>
@@ -255,7 +257,7 @@
             <div class="note-actions">
               <button id="note-record-btn" class="ghost-btn" type="button" title="마이크 음성을 요약용 녹음 내용으로 저장합니다">녹음</button>
               <button id="extract-todo-btn" class="ghost-btn" title="API 키가 있으면 AI로, 없으면 로컬 기준으로 노트에서 할 일을 만듭니다">노트에서 할 일 추가</button>
-              <span class="note-actions-tip">선택 후 Ctrl+Q, 툴바 버튼, 업무 목록 드롭으로 추가</span>
+              <span class="note-actions-tip">선택 후 Ctrl+Q, 툴바 버튼, 할 일 목록 드롭으로 추가</span>
             </div>
             <div id="recording-panel" class="recording-panel" hidden>
               <div class="recording-panel-status">
@@ -281,16 +283,17 @@
       <!-- Todo panel -->
       <section id="todo-panel" class="panel todo-panel">
         <div class="panel-head todo-panel-head">
-          <h2>업무 목록</h2>
+          <h2>할 일 목록</h2>
           <div class="todo-panel-actions">
             <button id="toggle-todo-panel-btn" class="ghost-btn todo-panel-toggle" type="button" aria-expanded="true">접기</button>
             <button id="add-todo-btn" class="add-btn">
               <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a1 1 0 011 1v4h4a1 1 0 110 2H9v4a1 1 0 11-2 0V9H3a1 1 0 110-2h4V3a1 1 0 011-1z"/></svg>
-              업무
+              할 일
             </button>
           </div>
         </div>
-        <div class="schedule-filter-bar note-todo-filter-bar">
+        <div class="area-tabs" role="group" aria-label="할 일 분류"><button type="button" data-area="work" aria-pressed="true">업무</button><button type="button" data-area="life" aria-pressed="false">일상</button></div>
+          <div class="schedule-filter-bar note-todo-filter-bar">
           <button class="schedule-filter-btn" data-filter="all">전체</button>
           <button class="schedule-filter-btn active" data-filter="active">진행중</button>
           <button class="schedule-filter-btn" data-filter="done">완료</button>
@@ -302,9 +305,9 @@
 
     <!-- Schedule task add modal -->
     <div id="schedule-modal-overlay" class="todo-modal-overlay"></div>
-    <div id="schedule-modal" class="todo-modal" role="dialog" aria-modal="true" aria-label="업무 추가">
+    <div id="schedule-modal" class="todo-modal" role="dialog" aria-modal="true" aria-label="할 일 추가">
       <div class="todo-modal-header">
-        <h3>업무 추가</h3>
+        <h3>할 일 추가</h3>
         <button id="schedule-modal-cancel" class="settings-close-btn" title="닫기">
           <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
         </button>
@@ -312,8 +315,9 @@
       <div class="todo-modal-body">
         <label class="settings-label" for="schedule-modal-project">프로젝트명</label>
         <input id="schedule-modal-project" type="text" class="todo-modal-input settings-input" placeholder="프로젝트명을 입력하세요" />
-        <label class="settings-label" for="schedule-modal-text">업무명</label>
-        <input id="schedule-modal-text" type="text" class="todo-modal-input settings-input" placeholder="업무를 입력하세요" />
+        <label class="settings-label">분류 <select id="task-area"><option value="work">업무</option><option value="life">일상</option></select></label>
+        <label class="settings-label" for="schedule-modal-text">할 일</label>
+        <input id="schedule-modal-text" type="text" class="todo-modal-input settings-input" placeholder="할 일을 입력하세요" />
         <div class="todo-modal-row">
           <div class="todo-modal-field">
             <label class="settings-label" for="schedule-modal-deadline">기한 (선택)</label>
@@ -329,7 +333,7 @@
           </div>
         </div>
         <label class="settings-label" for="schedule-modal-description">설명</label>
-        <textarea id="schedule-modal-description" class="todo-modal-textarea settings-input" rows="6" placeholder="업무 설명을 입력하세요"></textarea>
+        <textarea id="schedule-modal-description" class="todo-modal-textarea settings-input" rows="6" placeholder="할 일 설명을 입력하세요"></textarea>
       </div>
       <div class="todo-modal-footer">
         <button id="schedule-modal-submit" class="todo-modal-submit-btn">추가</button>
@@ -365,7 +369,7 @@
           </div>
         </div>
         <label class="settings-label" for="todo-modal-description">설명</label>
-        <textarea id="todo-modal-description" class="todo-modal-textarea settings-input" rows="6" placeholder="업무 설명을 입력하세요"></textarea>
+        <textarea id="todo-modal-description" class="todo-modal-textarea settings-input" rows="6" placeholder="할 일 설명을 입력하세요"></textarea>
       </div>
       <div class="todo-modal-footer">
         <button id="todo-modal-submit" class="todo-modal-submit-btn">추가</button>
@@ -479,6 +483,23 @@
       <div class="img-resize-handle img-resize-handle-e" data-dir="e"></div>
     </div>
 
-    <script type="module" src="src/main.js?v=20261102-storage-overflow"></script>
+    <dialog id="records-box" aria-labelledby="records-title">
+      <form id="records-form">
+        <header><h2 id="records-title">내 기록에 물어보기</h2><button type="button" id="records-close" aria-label="닫기">×</button></header>
+        <p>정리노트 앱의 기록 AI에서 같은 계정으로 코드를 입력하세요. 휴대폰에서 자료를 확인하고 승인하면 이 창에 답이 도착해요.</p>
+        <div class="records-select">
+          <select id="records-area" aria-label="일정 분류"><option value="work">업무</option><option value="life">일상</option></select>
+          <select id="records-days" aria-label="조회 기간"><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
+        </div>
+        <p>선택한 분류의 일정과 날짜 메모를 참고해요.</p>
+        <label><input type="checkbox" id="records-journal" checked> 하루 기록과 마음</label>
+        <label><input type="checkbox" id="records-health"> 핏로그 운동·식단·수면</label>
+        <label><input type="checkbox" id="records-notes"> 전체 분류의 노트 본문 발췌</label>
+        <textarea id="records-question" required maxlength="600" rows="3" aria-label="질문" placeholder="지난주에 어떤 일을 끝냈고 뭘 미뤘어?"></textarea>
+        <button id="records-submit" type="submit">휴대폰으로 질문 보내기</button>
+        <output id="records-result" aria-live="polite"></output>
+      </form>
+    </dialog>
+    <script type="module" src="src/main.js?v=records-3"></script>
   </body>
 </html>
