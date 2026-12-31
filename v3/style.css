@@ -77,3 +77,18 @@ textarea{resize:vertical;min-height:140px}.pair{display:grid;grid-template-colum
 
 #quick select{width:auto;max-width:84px;background:white;padding:5px 7px;font-size:13px}
 @media(max-width:480px){.steps{gap:0}.steps button{padding:5px 4px}h1{font-size:22px}h1 span{font-size:13px}}
+
+#progress{color:#4261a2;font-size:14px}#mic,#aiKey,#keep,#local{margin-top:12px}
+#clips a,dialog a{font-size:14px;display:inline-block;margin:8px 0;color:#315bd3}
+#ai{margin:15px 0}#ai summary{cursor:pointer;font-weight:600}#draft{min-height:200px}
+@media(max-width:760px){
+ body{padding-top:env(safe-area-inset-top)}.tick{width:25px;height:25px}
+ .event .tick{width:19px;height:19px}#body{min-height:36dvh}
+ .grid:not(.month){min-width:0;display:block}
+ .grid:not(.month)>b{display:none}.grid:not(.month) section{display:flex;gap:6px;align-items:center;min-height:62px;flex-wrap:wrap;border-right:none}
+ .grid:not(.month) section>button:first-child{width:55px;flex:none}
+ .grid:not(.month) section>button:first-child::before{content:attr(data-weekday)}
+ .grid:not(.month) .event{flex:1 1 185px;padding:8px;font-size:14px}
+ .grid:not(.month) .addOn{margin-left:auto}
+ dialog{max-height:calc(100dvh - 44px)}
+}
