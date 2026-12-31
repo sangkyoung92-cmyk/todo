@@ -114,6 +114,14 @@ async function act(a,id){
  await flush()
  const r=find(id)
  if(a==='edit')return edit(r.type,id,r)
+ if(a==='meeting'){
+   const {openMeeting}=await import('./meetings.mjs')
+   return openMeeting({project:find(u.project),dialog,show,close,saveNote:async data=>{
+     await write({action:'create',type:'note',data})
+     u.note=state.history[0].target
+     draw()
+   }})
+ }
  if(a==='newProject')return edit('project')
  if(a==='newNote')return edit('note')
  if(a==='newRecord')return edit('record')
@@ -121,7 +129,8 @@ async function act(a,id){
  if(['newTask','addOn'].includes(a))return edit('task')
  if(a==='plan')return edit('slot','',{task:id})
  if(a==='saveNote')return say('저장됨')
- if(a==='extract'){
+ if(a==='extract'||a==='suggest'){
+   if(a==='suggest')selected=id
    const n=find(u.note)
    if(!selected||!n.body.includes(selected))throw Error('노트에서 할 일로 만들 문장을 먼저 선택해 주세요')
    if(selected.length>300)throw Error('300자 이내로 선택해 주세요')
@@ -139,7 +148,7 @@ async function act(a,id){
  if(a==='undo')return commit({action:'undo'})
  if(a==='history')return history()
  if(a==='search')return search()
- if(a==='account')return show(frame('저장 공간','<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?btn('existing','기존 정리노트 계정으로 계속')+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('refresh','새로고침')))
+ if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('refresh','새로고침')))
  if(a==='login'||a==='existing'||a==='logout'){
    state=await (a==='logout'?leave():connect(undefined,undefined,a==='existing'))
    Object.assign(u,{tab:'today',area:'all',project:null,note:null})
@@ -214,14 +223,14 @@ document.ondrop=e=>{
  }
 }
 async function sync(){
- if(document.hidden||saving||dirty||dialog.open||document.activeElement?.matches('input,textarea'))return
+ if(!state||document.hidden||saving||dirty||dialog.open||document.activeElement?.matches('input,textarea'))return
  const old=state
  if(scope()==='practice'||await newer(old.version)){
    const next=await read()
    if(old===state&&!saving&&!dirty&&!dialog.open&&!document.activeElement?.matches('input,textarea')&&next.version!==old.version){state=next;draw()}
  }
 }
-window.onbeforeunload=e=>{if(dirty||saving){e.preventDefault();e.returnValue=true}}
+window.onbeforeunload=e=>{if(dirty||saving||dialog.querySelector('#mic')){e.preventDefault();e.returnValue=true}}
 window.onstorage=()=>safely(sync)
 window.onfocus=()=>safely(sync)
 setInterval(()=>safely(sync),30000)

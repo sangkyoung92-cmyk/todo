@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>if(window.Capacitor?.isNativePlatform?.()&&!location.search.includes('legacy=1'))location.replace('./v3/index.html')</script>
     <title>정리노트</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -11,7 +12,7 @@
       <header class="app-topbar">
         <div>
           <p id="today-date" class="topbar-date">오늘</p>
-          <h1>오늘 브리핑</h1>
+          <h1>오늘 브리핑</h1><a href="./v3/index.html">정리노트 3.0</a>
         </div>
         <button id="auth-button" class="text-button">Google 로그인</button>
       </header>

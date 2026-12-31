@@ -37,6 +37,12 @@ export async function leave(){
   return read()
 }
 async function remote(c){
+  if(window.Capacitor?.isNativePlatform?.()){
+    const headers={Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'}
+    const r=await window.Capacitor.nativePromise('CapacitorHttp','request',{url:api,method:'POST',headers,data:c,disableRedirects:true,responseType:'json'})
+    if(r.status!==200)throw Error(r.data?.error||'계정 연결 실패')
+    return r.data
+  }
   const r=await fetch(api,{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify(c),redirect:'error'})
   const data=await r.json()
   if(!r.ok)throw Error(data.error)

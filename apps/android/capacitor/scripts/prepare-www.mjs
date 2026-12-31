@@ -25,3 +25,10 @@ copies.forEach(([from, to]) => {
 });
 
 console.log('Prepared shared modules for the Android companion app.');
+
+const journal=resolve(wwwDir,'v3')
+mkdirSync(resolve(journal,'backend'),{recursive:true})
+for(const file of ['index.html','style.css','journal.svg','manifest.webmanifest','app.mjs','data.mjs','forms.mjs','views.mjs','meetings.mjs','backend/model.mjs']){
+  cpSync(resolve(repoRoot,'v3',file),resolve(journal,file))
+}
+cpSync(resolve(projectRoot,'scripts/native-account.mjs'),resolve(journal,'account.mjs'))

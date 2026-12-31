@@ -4,3 +4,5 @@ apps/android/capacitor/android/app/build/
 apps/android/capacitor/android/build/
 apps/android/capacitor/android/.idea/
 apps/android/capacitor/android/app/google-services.json
+
+apps/android/capacitor/www/v3/

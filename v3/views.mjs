@@ -1,5 +1,5 @@
 import {today,shift} from './backend/model.mjs'
-import {mode} from './data.mjs'
+import {mode,api} from './data.mjs'
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export const days='월화수목금토일'
 export const weekday=d=>(new Date(d+'T00:00Z').getUTCDay()+6)%7
@@ -71,7 +71,7 @@ export function view(state,u){
    const cells=Array.from({length:u.month?42:7},(_,i)=>{
     const d=shift(base,i)
     return `<section data-drop="${d}" class="${d===day?'current':''} ${d.slice(0,7)!==day.slice(0,7)?'muted':''}">
-     ${btn('day',Number(d.slice(8)),d,d===today()?'focus':'',d)}
+     ${btn('day',Number(d.slice(8)),d,d===today()?'focus':'',d).replace('<button','<button data-weekday="'+days[weekday(d)]+'"')}
      ${at(d).map(s=>`<div draggable="true" data-drag="${s.id}" class="event ${s.done?'done':''}" style="--ink:${color(find(find(s.task).project))}">${btn('tick',s.done?icon('check'):'',s.id,'tick','완료 전환 '+find(s.task).title)}${btn('edit',esc((s.time?s.time+' ':'')+find(s.task).title),s.id,'grow')}</div>`).join('')}
      ${btn('addOn','＋',d,'addOn',d+' 일정 추가')}</section>`
    }).join('')
@@ -89,16 +89,17 @@ export function view(state,u){
    const n=notes.find(r=>r.id===u.note)||notes[0]
    u.note=n?.id
    const linked=tasks.filter(t=>t.project===p.id)
-   return `<div class="line"><h1>${dot(p)+esc(p.title)}</h1>${btn('edit','이름 수정',p.id)}${btn('newNote','＋ 노트','','primary')}</div>
+   return `<div class="line"><h1>${dot(p)+esc(p.title)}</h1>${btn('edit','이름 수정',p.id)}${api?btn('meeting','● 회의 기록','','soft'):''}${btn('newNote','＋ 노트','','primary')}</div>
    <div class="projectbar">${projects.map(x=>btn('project',esc(x.title),x.id,p===x?'soft':'')).join('')}${btn('newProject','＋ 프로젝트')}</div>
    <div class="book"><div class="notes">${notes.map(noteLink).join('')||blank('첫 회의록을 남겨 보세요')}</div><div>
    ${n?`<div class="line"><h2>${esc(n.title)}</h2>${btn('edit','노트 설정',n.id)}</div>
     <textarea id="body" placeholder="회의 내용이나 떠오른 생각을 적어 보세요." aria-label="노트 내용">${esc(n.body)}</textarea>
     <div class="line"><small id="saved">저장됨</small>${n.private?'<small>비공개 노트</small>':btn('extract','선택한 문장 → 할 일','','soft')}${btn('saveNote','저장','','primary')}</div>
+    ${n.private?'':n.body.split('\n').map(line=>line.trim()).filter(line=>line.length>3&&line.length<=300&&/확인|요청|전달|제출|회신|검토/.test(line)&&!linked.some(t=>t.note===n.id&&t.quote===line)).slice(0,6).map(line=>btn('suggest','＋ '+esc(line),line,'record')).join('')}
     <h3>이 노트에 연결된 업무</h3>${rows(linked.filter(t=>t.note===n.id),'문장을 선택하면 원문과 연결할 수 있어요')}`:''}
     <div class="line"><h3>프로젝트 전체 업무</h3>${quick}</div>${rows(linked,'등록된 업무가 없어요')}</div></div>`
  }
- const stream=()=>[...records,...all('note').filter(match),...slots.filter(s=>s.done).map(s=>({...s,date:today(Date.parse(s.completedAt))}))]
+ const stream=()=>[...records,...all('note').filter(match),...slots.filter(s=>s.done).map(s=>({...s,date:s.completedAt?today(Date.parse(s.completedAt)):s.date}))]
   .sort((a,b)=>b.date.localeCompare(a.date)||b.updated.localeCompare(a.updated)).map(x=>'<div class="stream"><small>'+esc(x.date)+'</small><div>'+(x.type==='record'?record(x):x.type==='note'?noteLink(x):rows([x]))+'</div></div>').join('')
  const overdue=slots.filter(s=>!s.done&&s.date<day)
  const due=tasks.filter(t=>t.status!=='done'&&t.due&&t.due<=day&&!list.some(s=>s.task===t.id))
