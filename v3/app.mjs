@@ -1,27 +1,30 @@
 import {today,shift} from './backend/model.mjs'
 import {resume,read,save,api,scope,connect,leave,newer} from './data.mjs'
-import {esc,btn,view} from './views.mjs'
+import {esc,btn,icon,view} from './views.mjs'
 import {frame,editor,command} from './forms.mjs'
+import {parseQuick} from './quick.mjs'
 const $=id=>document.getElementById(id)
 const u={area:'all',tab:'today',day:today(),month:false}
 let state,editing,dirty=false,timer,saving=false,notice,selected=''
 const dialog=$('modal')
 dialog.addEventListener('cancel',()=>{document.body.append($('toast'));editing=null})
 const find=id=>state.rows.find(r=>r.id===id)
-function say(msg){
+const field=()=>$('body')||$('memo')
+function say(msg,undo){
  clearTimeout(notice)
  const el=$('toast')
  ;(dialog.open?dialog:document.body).append(el)
  el.textContent=msg
- notice=setTimeout(()=>el.textContent='',3900)
+ if(undo)el.insertAdjacentHTML('beforeend',btn('undo','되돌리기',undo))
+ notice=setTimeout(()=>el.textContent='',undo?6500:3900)
 }
 function draw(){
  $('root').innerHTML=view(state,u)
  selected=''
- const box=$('body')
+ const box=field()
  if(box){
    box.maxLength=60000
-   box.onselect=()=>selected=box.value.substring(box.selectionStart,box.selectionEnd).trim()
+   if(box.id==='body')box.onselect=()=>selected=box.value.substring(box.selectionStart,box.selectionEnd).trim()
    box.oninput=()=>{
      dirty=true
      $('saved').textContent='편집 중'
@@ -56,8 +59,8 @@ async function write(c){
        state=await save({...c,version:next.version})
        return
      }
-     if(dirty&&$('body')){
-       show(frame('노트가 다른 곳에서 변경됐어요','<p>덮어쓰지 않았어요. 작성 중인 글을 복사한 후 최신 내용을 열어 주세요.</p><textarea readonly>'+esc($('body').value)+'</textarea>'+btn('discard','최신 내용 열기','','soft')))
+     if(dirty&&field()){
+       show(frame('내용이 다른 곳에서 변경됐어요','<p>덮어쓰지 않았어요. 작성 중인 글을 복사한 후 최신 내용을 열어 주세요.</p><textarea readonly>'+esc(field().value)+'</textarea>'+btn('discard','최신 내용 열기','','soft')))
      }
    }
    throw e
@@ -66,11 +69,16 @@ async function write(c){
 async function flush(){
  clearTimeout(timer)
  if(!dirty)return
- const box=$('body'),body=box.value
- await write({action:'update',id:u.note,data:{body}})
+ const box=field(),body=box.value
+ if(box.id==='body')await write({action:'update',id:u.note,data:{body}})
+ else if(body.trim()){
+   const {record,day}=box.dataset
+   await write(record?{action:'update',id:record,data:{body}}:{action:'create',type:'record',data:{body,date:day,area:u.area==='all'?'life':u.area}})
+   if(!record)box.dataset.record=state.history[0].target
+ }
  if(body!==box.value)return flush()
  dirty=false
- $('saved').textContent='저장됨'
+ $('saved').textContent=body.trim()||box.id==='body'?'저장됨':''
 }
 async function commit(c){
  await write(c)
@@ -83,7 +91,7 @@ async function commit(c){
  }
  close()
  draw()
- say(state.history[0].label)
+ say(state.history[0].label,c.action!=='undo'&&state.history[0].before?state.version:'')
 }
 function edit(type,id='',seed={}){
  editing={type,id,seed}
@@ -127,6 +135,15 @@ async function act(a,id){
  if(a==='newRecord')return edit('record')
  if(a==='addOn')u.day=id
  if(['newTask','addOn'].includes(a))return edit('task')
+ if(a==='detail'){
+   const form=$('quick').elements
+   return edit('task','',{title:form.title.value.trim(),area:form.area.value})
+ }
+ if(a==='doToday')return commit({action:'update',id,data:{},dates:[today()]})
+ if(a==='move'){
+   const [slot,date]=id.split('|')
+   return commit({action:'update',id:slot,data:{date}})
+ }
  if(a==='plan')return edit('slot','',{task:id})
  if(a==='saveNote')return say('저장됨')
  if(a==='extract'||a==='suggest'){
@@ -145,10 +162,11 @@ async function act(a,id){
  }
  if(a==='tick')return commit({action:'update',id,data:r.type==='slot'?{done:!r.done}:{status:r.status==='done'?'todo':'done'}})
  if(a==='delete')return confirm('이 항목을 삭제할까요?')&&commit({action:'delete',id})
+ if(a==='undo'&&id&&Number(id)!==state.version)throw Error('그사이 내용이 바뀌었어요. 변경 이력에서 확인해 주세요')
  if(a==='undo')return commit({action:'undo'})
  if(a==='history')return history()
  if(a==='search')return search()
- if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('refresh','새로고침')))
+ if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
  if(a==='login'||a==='existing'||a==='logout'){
    state=await (a==='logout'?leave():connect(undefined,undefined,a==='existing'))
    Object.assign(u,{tab:'today',area:'all',project:null,note:null})
@@ -172,7 +190,7 @@ async function act(a,id){
      const d=new Date(u.day.slice(0,8)+'01T00:00Z')
      d.setUTCMonth(d.getUTCMonth()+n)
      u.day=d.toISOString().slice(0,10)
-   }else u.day=shift(u.day,u.tab==='calendar'?7*n:n)
+   }else u.day=shift(u.day,7*n)
  }
  close()
  draw()
@@ -201,7 +219,10 @@ document.onsubmit=e=>{
      draw()
      return
    }
-   if(f.id==='quick')return commit({action:'create',type:'task',data:{title:f.elements.title.value.trim(),area:f.elements.area.value},dates:[u.day]})
+   if(f.id==='quick'){
+     const {title,time}=parseQuick(f.elements.title.value)
+     return commit({action:'create',type:'task',data:{title,area:f.elements.area.value},dates:[u.day],time})
+   }
    const {type,id,seed}=editing
    await commit(command(f,type,id,seed,u))
  })
