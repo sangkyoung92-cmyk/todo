@@ -1,7 +1,7 @@
 name: Journal Android verification
 on:
   push:
-    branches: [feature/journal-meetings-import-mobile]
+    branches: [feature/journal-meetings-import-mobile, codex/day-journal-310]
   workflow_dispatch:
 permissions:
   contents: read
