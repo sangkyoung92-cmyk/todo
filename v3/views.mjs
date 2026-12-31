@@ -18,7 +18,8 @@ const paths={
 export const icon=k=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 export const btn=(a,label,id='',cls='',title='')=>`<button type="button" class="${cls}" data-a="${a}" data-id="${esc(id)}" ${title?'aria-label="'+esc(title)+'" title="'+esc(title)+'"':''}>${label}</button>`
 export function view(state,u){
- const find=id=>state.rows.find(r=>r.id===id)
+ const byId=new Map(state.rows.map(row=>[row.id,row]))
+ const find=id=>byId.get(id)
  const all=type=>state.rows.filter(x=>x.type===type)
  const match=x=>u.area==='all'||x.area===u.area
  const projects=all('project').filter(match)

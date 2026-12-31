@@ -37,7 +37,10 @@ export function command(form,type,id,seed,u){
  const c={action:id?'update':'create',type,id,data}
  if(type==='note'||type==='record')data.private=!!data.private
  if(type==='note'&&!id)Object.assign(data,{project:u.project,body:''})
- if(type==='slot')data.done=!!data.done
+ if(type==='slot'){
+   data.done=!!data.done
+   if(!id)data.task=seed.task
+ }
  if(type==='task'){
    if(seed.note)Object.assign(data,{note:seed.note,quote:seed.quote,project:seed.project})
    const {start,time,repeat,until}=data
