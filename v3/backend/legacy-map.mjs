@@ -9,7 +9,8 @@ function iso(x,defaultValue){
   const ts=x?.toDate?.()||x
   return ts&&Number.isFinite(Date.parse(ts))?new Date(ts).toISOString():defaultValue
 }
-const date=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&shift(d,0)===d
+export const validDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&shift(d,0)===d
+const date=validDate
 function plain(html){
   const entities={nbsp:' ',amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}
   return String(html??'').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,'')
