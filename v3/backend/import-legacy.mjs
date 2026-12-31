@@ -43,7 +43,9 @@ if(process.env.ALLOW_SHARED_IMPORT!=='yes'&&process.argv.includes('--apply'))thr
 const pending=plan.rows.filter(r=>!byId.has(r.id))
 const changed=plan.rows.filter(r=>byId.has(r.id)&&!isDeepStrictEqual(r,byId.get(r.id)))
 console.log({counts:plan.counts,warnings:plan.warnings.length,archivedTrash:plan.trash,pending:pending.length,conflicts:changed.length})
-if(changed.length||plan.warnings.length)throw Error('기존 변경 또는 누락된 연결 확인 필요. 쓰기 중단')
+// 검토한 건수와 정확히 같을 때만 통과한다. 새 문제가 생기면 다시 멈춘다.
+const accepted=Number(process.env.ACCEPT_WARNINGS||0)
+if(changed.length||plan.warnings.length!==accepted)throw Error('기존 변경 또는 누락된 연결 확인 필요. 쓰기 중단')
 if(!process.argv.includes('--apply')||!pending.length)console.log('쓰기 없음')
 else{
   const size=plan.rows.reduce((n,r)=>n+Buffer.byteLength(JSON.stringify(r)),0)
