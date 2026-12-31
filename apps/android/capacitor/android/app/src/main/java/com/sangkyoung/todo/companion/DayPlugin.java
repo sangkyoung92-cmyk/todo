@@ -1,0 +1,114 @@
+package com.sangkyoung.todo.companion;
+
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.os.Build;
+import android.provider.Settings;
+import android.widget.*;
+import android.net.Uri;
+import com.getcapacitor.*;
+import com.getcapacitor.annotation.*;
+import java.io.File;
+import java.util.*;
+
+@CapacitorPlugin(name="DayJournal",permissions={
+    @Permission(alias="notice",strings={Manifest.permission.POST_NOTIFICATIONS}),
+    @Permission(alias="voice",strings={Manifest.permission.RECORD_AUDIO}),
+    @Permission(alias="photo",strings={Manifest.permission.CAMERA}),
+    @Permission(alias="place",strings={Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION})
+})
+public class DayPlugin extends Plugin {
+    private boolean access(){
+        return getContext().getSystemService(NotificationManager.class)
+            .isNotificationListenerAccessGranted(new ComponentName(getContext(),ListeningAccess.class));
+    }
+    private DayStore store(PluginCall c){return new DayStore(getContext(),c.getString("uid"));}
+    @PluginMethod public void status(PluginCall c){
+        try {
+            if(Build.VERSION.SDK_INT<33){c.reject("Android 13 이상이 필요해요");return;}
+            DayStore s=store(c);
+            JSObject result=new JSObject();
+            result.put("musicAccess",access());
+            result.put("active",s.owner.equals(DayService.owner));
+            result.put("busy",DayService.owner!=null);
+            result.put("items",s.read(c.getString("day")));
+            if(s.owner.equals(DayService.owner)){
+                result.put("paused",DayService.paused);
+                result.put("modes",DayService.modes);
+            }
+            c.resolve(result);
+        }catch(Exception e){c.reject("기록을 불러올 수 없어요");}
+    }
+    @PluginMethod public void musicSettings(PluginCall c){
+        try {
+            getActivity().startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+            c.resolve();
+        }catch(Exception e){c.reject("설정에서 정리노트 알림 접근을 허용하세요");}
+    }
+    @PluginMethod public void begin(PluginCall c){
+        if(Build.VERSION.SDK_INT<33){c.reject("Android 13 이상이 필요해요");return;}
+        List<String> p=new ArrayList<>();
+        for(String a:new String[]{"notice","voice","photo","place"})
+            if((a.equals("notice")||c.getBoolean(a,false)) && getPermissionState(a)!=PermissionState.GRANTED)p.add(a);
+        if(p.isEmpty())ready(c);
+        else requestPermissionForAliases(p.toArray(new String[0]),c,"ready");
+    }
+    @PermissionCallback private void ready(PluginCall c){
+        try {
+            if(DayService.owner!=null){c.reject("이미 기록 중이에요");return;}
+            if(!getContext().getSystemService(NotificationManager.class).areNotificationsEnabled()){
+                c.reject("중지 버튼을 표시하려면 알림을 허용하세요");return;
+            }
+            String modes="";
+            for(String a:new String[]{"voice","photo","place","music"})if(c.getBoolean(a,false)){
+                if(a.equals("music")?!access():getPermissionState(a)!=PermissionState.GRANTED){
+                    c.reject("선택한 권한을 허용하거나 해당 항목을 꺼 주세요. 위치는 정확한 위치가 필요해요");return;
+                }
+                modes+=a+" ";
+            }
+            if(modes.isEmpty()){c.reject("기록할 항목을 선택하세요");return;}
+            getContext().startForegroundService(new Intent(getContext(),DayService.class)
+                .putExtra("uid",store(c).owner).putExtra("modes",modes));
+            c.resolve();
+        }catch(Exception e){c.reject("앱을 열고 다시 시작해 주세요");}
+    }
+    @PluginMethod public void control(PluginCall c){
+        String cmd=c.getString("cmd","");
+        if(store(c).owner.equals(DayService.owner)&&Arrays.asList("pause","resume","stop").contains(cmd))
+            getContext().startService(new Intent(getContext(),DayService.class).setAction(cmd));
+        c.resolve();
+    }
+    @PluginMethod public void clear(PluginCall c){
+        try {
+            if(DayService.owner!=null){c.reject("기록을 먼저 종료해 주세요");return;}
+            store(c).clear(c.getString("day"));c.resolve();
+        }catch(Exception e){c.reject("일부 기록을 지우지 못했어요");}
+    }
+    @PluginMethod public void play(PluginCall c){
+        getActivity().runOnUiThread(()->{
+            try {
+                String key=c.getString("key");
+                File file=store(c).media(key);
+                if(!file.exists())throw new IllegalArgumentException();
+                Activity a=getActivity();
+                AlertDialog.Builder b=new AlertDialog.Builder(a).setPositiveButton("닫기",null);
+                if(key.endsWith(".jpg")){
+                    ImageView image=new ImageView(a);
+                    image.setAdjustViewBounds(true);
+                    image.setImageURI(Uri.fromFile(file));
+                    b.setView(image).show();
+                }else{
+                    android.media.MediaPlayer player=new android.media.MediaPlayer();
+                    player.setDataSource(file.getPath());
+                    player.prepare();
+                    AlertDialog dlg=b.setTitle("이 기기에서 재생 중").show();
+                    dlg.setOnDismissListener(d->player.release());
+                    player.setOnCompletionListener(p->dlg.dismiss());
+                    player.start();
+                }
+                c.resolve();
+            }catch(Exception e){c.reject("원본을 열 수 없어요");}
+        });
+    }
+}

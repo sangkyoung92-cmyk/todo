@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(FirebaseAuthenticationPlugin.class);
         registerPlugin(FirebaseFirestorePlugin.class);
+        registerPlugin(DayPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
