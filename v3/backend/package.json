@@ -1,1 +1,1 @@
-{"name":"journal-v3-api","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"start":"node server.mjs"},"dependencies":{"firebase-admin":"^13.0.0"}}
+{"name":"journal-v3-api","private":true,"type":"module","engines":{"node":">=22"},"main":"server.mjs","scripts":{"start":"functions-framework --target=journalV3"},"dependencies":{"@google-cloud/functions-framework":"^4.0.0","firebase-admin":"^13.0.0"}}

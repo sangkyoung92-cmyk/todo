@@ -1,17 +1,25 @@
 import {apply,visible,empty} from './model.mjs'
 
+// Reuse only committed snapshots. The transaction validates the version on every request.
+const snapshots=new WeakMap()
+
 // One private Firestore namespace per owner. Never access v2 users/{uid}.
 export async function transact(db, uid, actor, cmd) {
   const root=db.collection('journalsV3').doc(uid)
   const items=root.collection('items')
   const logs=root.collection('changes')
-  return db.runTransaction(async tx=>{
+  let committed
+  const result=await db.runTransaction(async tx=>{
+    committed=null
     const version=(await tx.get(root)).data()?.version||0
     if(cmd.action==='version' && actor==='웹') return {version}
     if(actor==='자동 기록'&&cmd.action!=='create') throw Error('요약 추가 전용')
-    const snapshot=await tx.get(items)
-    const state={...empty(),version,rows:snapshot.docs.map(d=>d.data())}
-    if(actor==='웹'){
+    const cached=snapshots.get(db)
+    const reuse=cached?.uid===uid && cached.state.version===version
+    const state=reuse?{...cached.state}:{...empty(),version,rows:(await tx.get(items)).docs.map(d=>d.data())}
+    let hasHistory=reuse && cached.hasHistory
+    if(actor==='웹'&&!hasHistory){
+      hasHistory=true
       const history=await tx.get(logs.orderBy('version','desc').limit(100))
       state.history=history.docs.map((d,i)=>{
         const {undo,...entry}=d.data()
@@ -19,6 +27,7 @@ export async function transact(db, uid, actor, cmd) {
         return entry
       })
     }
+    committed={uid,state,hasHistory}
     if(cmd.action==='list'){
       const allowed=visible(state,actor)
       if(actor==='웹') return allowed
@@ -33,19 +42,26 @@ export async function transact(db, uid, actor, cmd) {
     for(const id of changed) tx.delete(items.doc(id))
     tx.set(root,{version:next.version})
     tx.set(logs.doc(String(next.version)),{...entry,undo:JSON.stringify(before)})
+    committed={uid,state:next,hasHistory}
     if(actor==='웹') return next
     if(actor==='자동 기록') return {accepted:true}
     return {version:next.version,id:entry.target,action:cmd.action}
   })
+  if(committed) snapshots.set(db,committed)
+  return result
 }
 
 export function search({version,rows},cmd){
-  const {type,project,from,to,query='',id,offset=0}=cmd
+  const {type,project,from,to,query='',id,offset=0,done,area,completedFrom,completedTo}=cmd
   const byId=new Map(rows.map(r=>[r.id,r]))
   const found=rows.filter(r=>{
     const parent=r.task?byId.get(r.task):r
     const date=r.date||r.due||''
-    return (!id||r.id===id)&&(!type||r.type===type)&&(!project||parent?.project===project)
+    const completed=r.completedAt?new Date(Date.parse(r.completedAt)+32400000).toISOString().slice(0,10):''
+    return (done===undefined||(r.type==='slot'?r.done===done:r.type==='task'&&(r.status==='done')===done))
+      &&(!area||parent?.area===area)
+      &&(!completedFrom||completed>=completedFrom)&&(!completedTo||completed&&completed<=completedTo)
+      &&(!id||r.id===id)&&(!type||r.type===type)&&(!project||parent?.project===project)
       &&(!from||date>=from)&&(!to||date&&date<=to)
       &&[parent?.title,r.body,r.quote,r.owner].join(' ').toLowerCase().includes(query.toLowerCase())
   }).sort((a,b)=>a.id.localeCompare(b.id))

@@ -13,6 +13,7 @@ export function editor(state,u,type,id,seed={}){
  const projects=state.rows.filter(x=>x.type==='project')
  const area=select('분류','area',option('work','업무')+option('life','일상',(r.area||u.area)))
  let body=['project','note','task'].includes(type)?input('제목','title',r.title,'text','required autofocus'):''
+ if(type==='task'&&!id)body+=input('수행일','start',u.day,'date')+'<details><summary>상세 설정</summary>'
  if(type==='record'||type==='task'||type==='project'&&!id)body+=area
  if(type==='task'&&!r.note)body+=select('소속 프로젝트 · 선택 시 프로젝트 분류 적용','project',option('','없음')+projects.map(x=>option(x.id,x.title,p)).join(''))
  if(type==='note'||type==='record'){
@@ -24,9 +25,10 @@ export function editor(state,u,type,id,seed={}){
    if(r.note)body+=btn('openNote','↗ '+esc(find(r.note).title)+' · '+esc(r.quote),r.note,'soft')
    body+='<div class="pair">'+input('담당 / 회신처','owner',r.owner)+select('상태','status',Object.entries(statuses).map(([k,v])=>option(k,v,r.status)).join(''))+'</div>'+input('최종 마감일','due',r.due,'date')
    if(id)body+='<h3>연결된 실행 일정</h3>'+state.rows.filter(s=>s.task===id).map(s=>btn('edit',(s.done?'✓ ':'')+s.date+' '+s.time,s.id,'soft')).join(' ')
-   body+='<div class="pair">'+input(id?'실행일 추가':'실행일 · 비워도 됨','start',id?'':u.day,'date')+input('시간','time','','time')+'</div>'
+   body+='<div class="pair">'+(id?input('실행일 추가','start','','date'):'')+input('시간','time','','time')+'</div>'
    body+=select('반복 추가','repeat',option('','한 번')+option('1','매일')+option('7','매주 같은 요일'))+input('반복 종료일','until','','date')
  }
+ if(type==='task'&&!id)body+='</details>'
  if(isSlot)body+=btn('edit','↗ '+esc(parent.title)+' · 업무 상세',parent.id,'soft')+(parent.note?btn('openNote','↗ 회의록',parent.note,'soft'):'')+'<div class="pair">'+input('수행일','date',r.date,'date','required')+input('시간','time',r.time,'time')+'</div><label class="inline"><input name="done" type="checkbox" '+(r.done?'checked':'')+'> 이날 완료</label>'
  return frame(names[type]+(id?' 수정':' 추가'),`<form id="editor">${body}<div class="line">${id?btn('delete',isSlot?'이 일정만 삭제':'삭제',id,'danger'):''}<button class="primary">저장</button></div></form>`)
 }

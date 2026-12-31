@@ -50,6 +50,9 @@ aside{border-left:1px solid var(--line);padding-left:10%}aside .line{margin:5px 
 .addOn{color:var(--sub)}.projectbar{display:flex;gap:4px;flex-wrap:wrap;margin:18px 0}
 .book{display:grid;grid-template-columns:minmax(160px,23%) minmax(0,1fr);gap:28px;border-top:1px solid var(--line);padding-top:26px}
 .notes{border-right:1px solid var(--line);padding-right:12px}
+form details{display:grid;gap:12px}
+form summary{cursor:pointer;padding:8px 0;font-weight:600}
+form details[open]>label{display:grid;margin:10px 0}
 #body{min-height:300px;margin:16px 0;line-height:1.95;padding:18px}
 .stream{display:grid;grid-template-columns:105px 1fr;padding:14px 0;border-bottom:1px solid var(--line)}.stream>small{padding-top:12px}.stream button,.stream .row{border:none}
 dialog{border:none;padding:26px;width:min(480px,94vw);color:inherit;border-radius:20px;box-shadow:0 18px 70px #13253c26;max-height:88dvh}dialog::backdrop{background:#17254555}

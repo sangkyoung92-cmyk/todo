@@ -1,5 +1,5 @@
 import {today,shift,empty,apply} from './backend/model.mjs'
-export const api='' // HTTPS URL including /v3. Never place a server secret here.
+export const api='https://asia-northeast3-todo-b13b9.cloudfunctions.net/journalV3/v3'
 const key='journal.v3.practice.1'
 let user,memory
 function cached(){
@@ -15,13 +15,24 @@ export const mode=()=>user?'개인 계정':memory?'임시 · 저장 안 됨':'�
 export const scope=()=>user?.uid||'practice'
 export async function connect(email,password){
   if(!api.startsWith('https://')) throw Error('서버 연결 주소가 아직 설정되지 않았어요')
-  const {signIn,signInWithEmail}=await import('../src/auth.js')
-  const result=email?await signInWithEmail(email,password):await signIn()
-  user=result.user
-  try{return await read()}catch(e){user=null;throw e}
+  const {login}=await import('./account.mjs')
+  user=await login(email,password)
+  try{
+    const state=await read()
+    localStorage.setItem('journal.v3.connected','1')
+    return state
+  }catch(e){user=null;throw e}
+}
+export async function resume(){
+  if(!api||!localStorage.getItem('journal.v3.connected'))return read()
+  const {auth}=await import('./account.mjs')
+  await auth.authStateReady()
+  user=auth.currentUser
+  return read()
 }
 export async function leave(){
-  if(user)await (await import('../src/auth.js')).signOutUser()
+  if(user)await (await import('./account.mjs')).auth.signOut()
+  localStorage.removeItem('journal.v3.connected')
   user=null
   return read()
 }

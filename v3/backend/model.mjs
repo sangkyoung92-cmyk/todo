@@ -65,7 +65,7 @@ export function apply(state, c, actor='웹', now=new Date().toISOString()) {
       if(type==='slot'&&!old.done){
         const remaining=[...rows.values()].filter(x=>x.task===old.task)
         const parent=get(old.task,'task')
-        if(remaining.length&&remaining.every(x=>x.done)) put(parent.id,{...parent,status:'done',reason:parent.status})
+        if(remaining.length&&remaining.every(x=>x.done)) put(parent.id,{...parent,status:'done',reason:parent.status,completedAt:now})
       }
       label='삭제'
     } else {
@@ -78,6 +78,7 @@ export function apply(state, c, actor='웹', now=new Date().toISOString()) {
         if(k==='source') check(actor==='자동 기록')
       }
       const r={...old,...data}
+      if(type==='slot') r.time ||= ''
       if(type!=='slot'){
         if(r.project) r.area=get(r.project,'project').area
         check(['work','life'].includes(r.area))
@@ -100,6 +101,7 @@ export function apply(state, c, actor='웹', now=new Date().toISOString()) {
         if(r.due) check(validDate(r.due))
         r.status ||= 'todo'
         check(['todo','doing','waiting','paused','done'].includes(r.status))
+        r.completedAt=r.status==='done'?(old?.completedAt||now):null
         if(old?.status!=='done'&&r.status==='done'&&state.rows.some(x=>x.task===old?.id&&x.type==='slot'&&!x.done)) throw Error('남은 실행 일정을 먼저 체크해 주세요')
         if(old?.status==='done'&&r.status!=='done'){
           check(!state.rows.some(x=>x.task===old.id)||c.dates?.length,'실행 일정에서 완료를 취소하거나 날짜를 추가해 주세요')
@@ -112,7 +114,7 @@ export function apply(state, c, actor='웹', now=new Date().toISOString()) {
         check(!r.time||/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))
         r.done ??= false
         r.completedAt=r.done?(old?.completedAt||now):null
-        if(!r.done&&task.status==='done') put(task.id,{...task,status:task.reason||'todo',reason:''})
+        if(!r.done&&task.status==='done') put(task.id,{...task,status:task.reason||'todo',reason:'',completedAt:null})
       }
       if(old){target=old.id;put(old.id,r)}
       else target=create(type,r)
@@ -130,7 +132,7 @@ export function apply(state, c, actor='웹', now=new Date().toISOString()) {
       if(type==='slot'&&r.done){
         const task=get(r.task,'task')
         if(task.status!=='done'&&![...rows.values()].some(x=>x.task===task.id&&!x.done))
-          put(task.id,{...task,status:'done',reason:task.status})
+          put(task.id,{...task,status:'done',reason:task.status,completedAt:now})
       }
     }
     const item=old||get(target)

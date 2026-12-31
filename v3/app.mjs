@@ -1,5 +1,5 @@
 import {today,shift} from './backend/model.mjs'
-import {read,save,api,scope,connect,leave,newer} from './data.mjs'
+import {resume,read,save,api,scope,connect,leave,newer} from './data.mjs'
 import {esc,btn,view} from './views.mjs'
 import {frame,editor,command} from './forms.mjs'
 const $=id=>document.getElementById(id)
@@ -225,4 +225,14 @@ window.onbeforeunload=e=>{if(dirty||saving){e.preventDefault();e.returnValue=tru
 window.onstorage=()=>safely(sync)
 window.onfocus=()=>safely(sync)
 setInterval(()=>safely(sync),30000)
-safely(async()=>{state=await read();draw()})
+safely(async()=>{
+ try{state=api?await resume():await read();draw()}
+ catch(e){
+   $('root').textContent='계정 연결에 실패했습니다. '
+   const retry=document.createElement('button')
+   retry.textContent='다시 로그인'
+   retry.onclick=()=>safely(async()=>{state=await leave();draw();await act('account')})
+   $('root').append(retry)
+   throw e
+ }
+})

@@ -1,4 +1,4 @@
-# 정리노트 3 개발판
+# 정리노트 3.0
 
 운영 진입점과 구버전 Android 앱은 유지한다. 이 버전은 별도 경로와 저장 공간을 사용하며 기존 데이터를 읽거나 이관하지 않는다. 노트 본문은 일반 텍스트다.
 
@@ -11,7 +11,7 @@ node v3/preview.mjs preview.html
 node --test v3/tests/flow.test.mjs
 ```
 
-생성한 preview.html을 Chrome에서 열면 서버 없이 연습할 수 있다. 그 파일을 열 때 사용하는 브라우저 프로필과 경로에 저장하므로 실제 자료를 넣지 않는다. HTML을 복사해도 입력한 데이터는 따라가지 않는다. 일반 모듈 버전은 루트에서 정적 서버를 띄운 후 /v3/ 로 연다. 예를 들어 python -m http.server 8080 후 http://localhost:8080/v3/ 로 접속한다.
+생성한 preview.html을 Chrome에서 열면 서버 없이 연습할 수 있다. 그 파일을 열 때 사용하는 브라우저 프로필과 경로에 저장하므로 실제 자료를 넣지 않는다. HTML을 복사해도 입력한 데이터는 따라가지 않는다. 실제 계정은 배포 주소에서만 연결한다.
 
 - 프로젝트에서 노트를 작성하고 문장을 선택한 뒤 ‘선택한 문장 → 할 일’을 누른다. 같은 문장을 다시 선택하면 연결된 업무를 연다. 날짜를 지우면 미정으로 남는다.
 - 실행일을 매주 반복으로 추가해 달력에서 하루만 체크한다. 마지막 일정까지 완료하면 업무가 닫히고 체크를 풀면 이전 상태로 돌아간다. 반복은 종료일까지 최대 100건을 한번에 만든다.
@@ -19,18 +19,20 @@ node --test v3/tests/flow.test.mjs
 - 노트 편집은 잠시 멈추면 저장된다. 변경 이력에서 가장 최근 변경을 되돌린다. 변경 주체, 시각과 항목을 확인한다. 검색은 Ctrl K이다.
 - 연습 데이터는 journal.v3.practice.1 키를 사용한다. 실제 계정과 병합하지 않는다.
 
-## 계정 및 배포 구성
+## 개인 계정으로 사용
 
-단일 소유자용 서버다. 배포 및 비밀값 설정은 아직 수행하지 않았다. API 없이 바로 실행하면 연습 공간만 열린다.
+https://sangkyoung92-cmyk.github.io/todo/v3/ 에서 연습 공간 → Google 계정 연결로 소유자 계정에 로그인한다. 개인 계정 표시를 확인한 후 저장한다. 로그인 상태는 이 브라우저에서 유지하며 구버전과 로그인 세션을 분리한다. 할 일 추가는 제목과 수행일을 우선 표시한다. 시간, 반복, 분류, 프로젝트와 마감일은 상세 설정에서 지정한다.
 
-1. 별도 테스트 Firebase 프로젝트에서 Authentication과 Firestore를 준비한다. 서버가 접근하는 경로는 journalsV3/{uid}/items/{id} 및 changes/{version}이다. 기존 users 경로는 사용하지 않는다. Firestore 클라이언트 규칙은 이 경로의 직접 읽기와 쓰기를 모두 차단한다. 광역 허용 규칙이 있으면 먼저 정리한다. 백엔드 전용 서비스 계정으로 접근하고 계정 키를 저장소에 넣지 않는다.
-2. v3/backend에서 npm install 후 npm start로 Node HTTP 서버를 실행한다. 런타임의 Firebase Admin 기본 인증 정보와 프로젝트 ID를 설정한다. OWNER_UID는 허용할 단일 Firebase 사용자 ID, WEB_ORIGIN은 웹의 정확한 origin이다. MCP_SECRET, SUMMARY_SECRET은 각기 다른 32자 이상의 무작위 비밀값으로 비밀 저장소에 둔다. 불필요한 역할은 미설정 시 비활성화된다. HTTPS 프록시에서 요청 크기와 호출 빈도를 제한한다.
-3. 웹은 기존 src/auth.js의 Firebase 프로젝트를 사용한다. 별도 테스트 프로젝트를 쓰면 분리된 체크아웃에서 웹과 서버 프로젝트를 일치시킨다. v3/data.mjs의 api에 HTTPS /v3 주소만 설정한다. 개인 계정 연결에서 Google 또는 이메일 로그인을 한다. 사용자 인증 토큰은 API가 검증한다. 연습판 파일은 항상 오프라인 전용이다.
-4. Sites의 별도 소유자 전용 테스트 사이트에서 v3/site/worker.mjs를 서버 엔트리로 사용하고 hosting manifest에 mcp 기능을 등록한다. JOURNAL_API에 위 HTTPS 주소, JOURNAL_SECRET에 MCP_SECRET과 같은 값, SITE_OWNER에 Sites가 제공하는 사이트 범위 사용자 ID를 등록한다. 기존 PoC의 DB나 플러그인을 교체하지 않는다. journal_list로 version을 확인한 후 journal_create/update/delete에 version을 전달한다. 서울 기준 날짜와 시간을 사용한다. 일상 기록은 읽기만 가능하다. GPT는 변경 전 기록과 비공개 본문에 접근할 수 없다.
-5. 자동 요약을 만드는 별도 신뢰 서버에서 공유하기로 한 텍스트에 한해 backend/summary.mjs의 uploadSummary({day,area,summary,eventId},{endpoint,secret})를 호출한다. secret은 SUMMARY_SECRET이며 eventId는 중복 방지용 불투명 ID다. 원본 파일과 전사문은 전송 필드에 포함하지 않는다. 공유할 요약 자체의 민감 내용은 발송 전에 검토한다. 기존 기기의 수집, 자동 전송 및 APK는 변경하지 않았다.
+ChatGPT 플러그인 → 개인 → 정리노트 3.0에서 연결 상태를 확인한다. 대화에서 @정리노트 3.0을 선택해 오늘 일정을 조회한다. journal_list의 version을 사용해 변경한다. 반복 일정은 dates 배열로 지정한다. done으로 완료 여부를 거르고 completedFrom과 completedTo로 완료 기간을 검색한다. 날짜는 서울 기준이다.
 
-## 검증 범위와 이관 준비
+## 서버와 배포
 
-자동 테스트는 모의 Firestore 트랜잭션, 모의 네트워크와 실제 명령 처리기를 사용한다. 실서비스 연결, 모바일 ChatGPT, Android 기기, 외부 요약 서버 호출은 별도로 검증해야 한다. 클라우드 버전은 포커스 및 30초마다 버전을 확인한다. 편집 중에는 갱신을 미루고 버전이 다른 쓰기를 거부한다. 서버는 현재 개인용 소규모 데이터를 전제로 매 작업에 전체 항목을 읽는다. 실제 대량 이관 전에 페이지 조회, 쿼리 범위와 읽기 비용을 측정하고 최적화한다.
+서울의 2세대 HTTP 함수 journalV3에 backend 폴더만 Node 22로 배포한다. 실행 계정에는 Firebase 사용자 조회와 Firestore 문서 접근만 허용한다. OWNER_UID는 소유자 UID, WEB_ORIGIN은 Pages 사이트의 origin이다. MCP_SECRET과 SUMMARY_SECRET은 서로 다른 Secret Manager 버전을 연결한다. 서버에서 인증 후 journalsV3/{uid} 아래 items와 changes만 사용한다. 기존 Firestore 규칙은 이 영역의 클라이언트 직접 접근을 허용하지 않는다. 비공개는 GPT 조회와 쓰기를 차단하며 record는 GPT 읽기 전용이다.
+
+Sites의 소유자 전용 Worker에 site/worker.mjs를 배포한다. capabilities에 mcp를 등록하고 JOURNAL_API는 함수의 /v3 경로, JOURNAL_SECRET은 MCP_SECRET과 같은 값, SITE_OWNER_EMAIL은 소유자의 확인된 이메일로 설정한다. 비밀값은 서버에서만 관리한다. 자동 기록은 별도 서버에서 backend/summary.mjs의 uploadSummary를 사용하며 eventId로 재전송을 구분한다. 미디어 원본을 보내지 않는다.
+
+## 검증과 규모
+
+위 Node 테스트는 모의 환경이다. 배포 후 가상 일정 생성, 다른 화면에서 시간 변경, 재조회, 완료와 복구, 비공개 제외를 별도로 확인한다. 웹은 편집 중 동기화를 보류한다. 30초마다 활성 페이지에서 버전만 확인하고 서버는 트랜잭션마다 버전을 검증한다. 같은 서버에서 버전이 같으면 캐시를 재사용한다. 새 인스턴스 또는 캐시 불일치 시 전체 항목과 웹 이력 최대 100건을 읽는다. 대량 이관 전에는 이 경로를 기간별 조회와 증분 동기화로 전환하고 읽기 비용을 측정한다.
 
 다음 단계에서 원본을 백업하고 별도 이관 대장을 만든다. 옛 탭과 섹션 계층, HTML 원문, sourceNoteId, todos와 scheduleEntries의 ID 및 완료 시각, 날짜별 업무·일상 메모, 휴지통과 녹음 초안은 변환 전후 대조한다. 원본 ID ↔ 새 ID 대응표로 재실행에 따른 중복을 방지한다. 출처가 불확실한 업무는 미연결로 보관하고 개수·내용 검증 전에 원본을 삭제하지 않는다. 기기 원본 미디어는 공유 DB로 이관하지 않는다.
