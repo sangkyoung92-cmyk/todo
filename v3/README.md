@@ -29,6 +29,14 @@ https://sangkyoung92-cmyk.github.io/todo/v3/ 에서 연습 공간 → 기존 정
 
 ChatGPT 플러그인 → 개인 → 정리노트 3.0에서 연결 상태를 확인한다. 대화에서 @정리노트 3.0을 선택해 오늘 일정을 조회한다. journal_list의 version을 사용해 변경한다. 반복 일정은 dates 배열로 지정한다. done으로 완료 여부를 거르고 completedFrom과 completedTo로 완료 기간을 검색한다. 날짜는 서울 기준이다.
 
+### Claude에서 사용
+
+journalV3의 /mcp 경로는 Claude 커스텀 커넥터 전용이다. 조회, 등록, 수정만 제공하며 삭제는 막는다. 비공개 항목은 보이지 않고 하루 기록은 읽기만 한다. 변경 이력에는 Claude로 남는다. 열쇠(CLAUDE_SECRET)는 이 경로에서만 통한다.
+
+1. Cloud Shell의 v3/backend에서 bash deploy-claude.sh 를 실행한다. Secret Manager에 열쇠를 만들고 기존 설정을 유지한 채 함수를 다시 배포한 뒤 연결을 시험한다.
+2. claude.ai의 커넥터 설정에서 커스텀 커넥터를 추가하고 주소는 함수의 /mcp, 로그인 방식은 API key, 전송 방식은 Authorization: Bearer로 지정한다.
+3. 열쇠가 노출되면 bash deploy-claude.sh --rotate 로 교체하고 커넥터에 새 열쇠를 넣는다.
+
 ## 서버와 배포
 
 서울의 2세대 HTTP 함수 journalV3에 backend 폴더만 Node 22로 배포한다. 실행 계정에는 Firebase 사용자 조회와 Firestore 문서 접근만 허용한다. OWNER_UID는 소유자 UID, WEB_ORIGIN은 Pages 사이트의 origin이다. MCP_SECRET과 SUMMARY_SECRET은 서로 다른 Secret Manager 버전을 연결한다. 서버에서 인증 후 journalsV3/{uid} 아래 items와 changes만 사용한다. 기존 Firestore 규칙은 이 영역의 클라이언트 직접 접근을 허용하지 않는다. 비공개는 GPT 조회와 쓰기를 차단하며 record는 GPT 읽기 전용이다.

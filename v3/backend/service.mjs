@@ -1,4 +1,4 @@
-import {apply,visible,empty} from './model.mjs'
+import {apply,visible,empty,assistant} from './model.mjs'
 
 // Reuse only committed snapshots. The transaction validates the version on every request.
 const snapshots=new WeakMap()
@@ -53,7 +53,7 @@ export async function transact(db, uid, actor, cmd) {
     if(actor==='자동 기록'&&cmd.action!=='create') throw Error('요약 추가 전용')
     const cached=snapshots.get(db)
     const reuse=cached?.uid===uid && cached.state.version===version
-    if(!reuse&&actor==='GPT'&&cmd.action==='list'){
+    if(!reuse&&assistant(actor)&&cmd.action==='list'){
       const rows=await lookupRows(tx,items,cmd)
       if(rows)return search(visible({version,rows},actor),cmd)
     }
