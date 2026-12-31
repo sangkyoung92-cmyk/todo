@@ -5,6 +5,7 @@ import {transact,search} from '../backend/service.mjs'
 import worker from '../site/worker.mjs'
 import {examples} from '../data.mjs'
 import {view} from '../views.mjs'
+import {parseQuick} from '../quick.mjs'
 
 function fixture(){
  let s=empty()
@@ -119,4 +120,17 @@ test('요약 발송 시 자동 수집한 원본 파일과 전사문 제외',asyn
    return Response.json({accepted:true})
  })
  await uploadSummary({day:'2027-01-02',area:'life',summary:'산책',eventId:'event-1',audio:'file',transcript:'private',photo:'raw'},{endpoint:'https://example.invalid/v3',secret:'test'})
+})
+test('한 줄 입력 시간 읽기',()=>{
+ for(const [text,title,time] of [
+   ['3시 자료 전달','자료 전달','15:00'],['오전 9시 30분에 회의','회의','09:30'],['저녁 7시 복싱','복싱','19:00'],['오후 12시 점심','점심','12:00'],
+   ['회의 18:05','회의','18:05'],['10시 반 전화','전화','10:30'],['밤 11시 정리','정리','23:00'],
+   ['3시간 운동','3시간 운동',''],['3시까지 제출','3시까지 제출',''],['25시 편의점','25시 편의점',''],['3시','3시',''],['내일 회의 준비','내일 회의 준비','']
+ ])assert.deepEqual(parseQuick(text),{title,time},text)
+})
+test('오늘 화면은 다음 할 일을 먼저 보여 준다',()=>{
+ const html=view(examples(),{tab:'today',day:today(),area:'all'})
+ const hero=html.slice(html.indexOf('class="hero"'),html.indexOf('</section>'))
+ assert.match(hero,/교육 실습 자료 검토/)
+ assert.match(hero,/내일로/)
 })
