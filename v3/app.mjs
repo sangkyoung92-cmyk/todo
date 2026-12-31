@@ -1,3 +1,5 @@
+import {mountDay,stopDay,checkMic} from './day.mjs'
+let dayAction
 import {today,shift} from './backend/model.mjs'
 import {resume,read,save,api,scope,connect,leave,newer} from './data.mjs'
 import {esc,btn,icon,view} from './views.mjs'
@@ -20,6 +22,7 @@ function say(msg,undo){
 }
 function draw(){
  $('root').innerHTML=view(state,u)
+ if(u.tab==='daylog')dayAction=mountDay({el:$('daylog'),day:u.day,rows:state.rows,show,close,edit,say})
  selected=''
  const box=field()
  if(box){
@@ -81,6 +84,7 @@ async function flush(){
  $('saved').textContent=body.trim()||box.id==='body'?'저장됨':''
 }
 async function commit(c){
+ const removing=c.action==='delete'&&find(c.id)?.type==='slot'?find(c.id):null
  await write(c)
  if(c.action==='create'){
    const id=state.history[0].target
@@ -91,7 +95,7 @@ async function commit(c){
  }
  close()
  draw()
- say(state.history[0].label,c.action!=='undo'&&state.history[0].before?state.version:'')
+ say(removing?removing.date.slice(5).replace('-','/')+' 일정만 삭제했어요':state.history[0].label,c.action!=='undo'&&state.history[0].before?state.version:'')
 }
 function edit(type,id='',seed={}){
  editing={type,id,seed}
@@ -121,8 +125,11 @@ async function act(a,id){
  }
  await flush()
  const r=find(id)
+ if(a.startsWith('log-'))return dayAction(a.slice(4),id)
+ if(a==='trash'&&r?.type==='slot')return commit({action:'delete',id})
  if(a==='edit')return edit(r.type,id,r)
  if(a==='meeting'){
+   await checkMic()
    const {openMeeting}=await import('./meetings.mjs')
    return openMeeting({project:find(u.project),dialog,show,close,saveNote:async data=>{
      await write({action:'create',type:'note',data})
@@ -168,11 +175,12 @@ async function act(a,id){
  if(a==='search')return search()
  if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
  if(a==='login'||a==='existing'||a==='logout'){
+   await stopDay()
    state=await (a==='logout'?leave():connect(undefined,undefined,a==='existing'))
    Object.assign(u,{tab:'today',area:'all',project:null,note:null})
  }
  if(a==='refresh')state=await read()
- if(a==='nav') {u.tab=id;if(id==='today')u.day=today()}
+ if(a==='nav') {u.tab=id;if(id==='today')u.day=today();window.scrollTo(0,0)}
  if(a==='area')u.area=id
  if(a==='datePicker'){
    show(frame('날짜로 이동','<form id="jump"><input type="date" required name="day" value="'+u.day+'"><button class="primary">이동</button></form>'))
@@ -213,6 +221,7 @@ document.onsubmit=e=>{
    await flush()
    if(f.id==='jump'){u.day=f.elements.day.value;close();draw();return}
    if(f.id==='emailLogin'){
+     await stopDay()
      state=await connect(f.elements.email.value,f.elements.password.value)
      Object.assign(u,{tab:'today',area:'all',project:null,note:null})
      close()

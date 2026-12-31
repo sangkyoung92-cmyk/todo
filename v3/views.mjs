@@ -4,9 +4,11 @@ export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 export const days='월화수목금토일'
 export const weekday=d=>(new Date(d+'T00:00Z').getUTCDay()+6)%7
 export const short=d=>d?Number(d.slice(5,7))+'월 '+Number(d.slice(8))+'일':'미정'
-export const names={today:'오늘',calendar:'달력',project:'프로젝트',timeline:'기록'}
+export const names={today:'오늘',calendar:'달력',project:'프로젝트',timeline:'기록',daylog:'하루'}
 export const statuses={todo:'할 일',doing:'진행 중',waiting:'회신 대기',paused:'보류',done:'완료'}
 const paths={
+ daylog:'M2 18h20M5 15a7 7 0 0 1 14 0M12 2v3M3 6l2 2M21 6l-2 2M7 22h10',
+ trash:'M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7M14 10v7',
  today:'M12 3a9 9 0 1 0 .01 0M12 7v5l3 2',
  calendar:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4',
  project:'M3 6h7l2 3h9v11H3z',
@@ -43,6 +45,7 @@ export function view(state,u){
  const top=(title,controls='',cls='')=>'<header class="top '+cls+'">'+title+controls+tools+'</header>'
  const next=list.find(x=>!x.done)
  const blank=t=>'<div class="blank">'+t+'</div>'
+ const trash=s=>btn('trash',icon('trash'),s.id,'trash',find(s.task).title+' · '+s.date+' 이 일정만 삭제')
  const rows=(arr,emptyText='아직 일정이 없어요')=>arr.map(x=>{
    const s=x.type==='slot'?x:null,t=s?find(s.task):x,p=find(t.project),done=s?s.done:t.status==='done'
    const planned=byTask.get(t.id)||[]
@@ -56,6 +59,7 @@ export function view(state,u){
     ${s?btn('edit',s.time||'종일',s.id,'time'):''}
     ${btn('tick','<span>'+(done?icon('check'):'')+'</span>',x.id,'tick',t.title+(done?' 완료 취소':' 완료'))}
     ${btn('edit','<strong>'+esc(t.title)+'</strong><small>'+(p?dot(p)+esc(p.title):t.area==='work'?'업무':'일상')+(s&&s.date!==day?' · '+short(s.date):'')+(t.owner?' · '+esc(t.owner):'')+(t.status!=='todo'&&!done?' · '+statuses[t.status]:'')+late+'</small>',x.id,'grow')}
+    ${s?trash(s):''}
     ${plan?'<div class="plan">'+plan+'</div>':''}
    </div>`
  }).join('')||blank(emptyText)
@@ -92,7 +96,7 @@ export function view(state,u){
     const d=shift(base,i)
     return `<section data-drop="${d}" class="${d===day?'current':''} ${d.slice(0,7)!==day.slice(0,7)?'muted':''}">
      ${btn('day',Number(d.slice(8)),d,d===today()?'focus':'',d).replace('<button','<button data-weekday="'+days[weekday(d)]+'"')}
-     ${at(d).map(s=>`<div draggable="true" data-drag="${s.id}" class="event ${s.done?'done':''}" style="--ink:${color(find(find(s.task).project))}">${btn('tick','<span>'+(s.done?icon('check'):'')+'</span>',s.id,'tick','완료 전환 '+find(s.task).title)}${btn('edit',esc((s.time?s.time+' ':'')+find(s.task).title),s.id,'grow')}</div>`).join('')}
+     ${at(d).map(s=>`<div draggable="true" data-drag="${s.id}" class="event ${s.done?'done':''}" style="--ink:${color(find(find(s.task).project))}">${btn('tick','<span>'+(s.done?icon('check'):'')+'</span>',s.id,'tick','완료 전환 '+find(s.task).title)}${btn('edit',esc((s.time?s.time+' ':'')+find(s.task).title),s.id,'grow')}${trash(s)}</div>`).join('')}
      ${btn('addOn','＋',d,'addOn',d+' 일정 추가')}</section>`
    }).join('')
    return `${top('<h1>'+btn('datePicker',day.slice(0,4)+'년 '+Number(day.slice(5,7))+'월')+'</h1>','<div class="steps">'+step+'</div><div class="seg">'+btn('week','주간','',!u.month?'selected':'')+btn('month','월간','',u.month?'selected':'')+'</div>'+areas)}
@@ -122,7 +126,7 @@ export function view(state,u){
   .sort((a,b)=>b.date.localeCompare(a.date)||b.updated.localeCompare(a.updated)).map(x=>'<div class="stream"><small>'+esc(x.date)+'</small><div>'+(x.type==='record'?record(x):x.type==='note'?noteLink(x):rows([x]))+'</div></div>').join('')
  const overdue=slots.filter(s=>!s.done&&s.date<day)
  const due=tasks.filter(t=>t.status!=='done'&&t.due&&t.due<=day&&!list.some(s=>s.task===t.id))
- const content=u.tab==='today'?heading+'<div class="split"><div>'+focus()+daily(areas)+(due.length?'<section class="more"><h2>마감 확인</h2>'+rows(due)+'</section>':'')+(overdue.length?'<section class="more"><h2>이전 미완료</h2>'+rows(overdue)+'</section>':'')+'</div>'+rail+'</div>':u.tab==='calendar'?calendar():u.tab==='project'?project():top('<h1>기록</h1>',areas+btn('newRecord',icon('plus')+'기록','','primary'))+'<div class="card">'+(stream()||blank('아직 기록이 없어요'))+'</div>'
+ const content=u.tab==='daylog'?top('<h1>하루</h1>')+'<div id="daylog"></div>':u.tab==='today'?heading+'<div class="split"><div>'+focus()+daily(areas)+(due.length?'<section class="more"><h2>마감 확인</h2>'+rows(due)+'</section>':'')+(overdue.length?'<section class="more"><h2>이전 미완료</h2>'+rows(overdue)+'</section>':'')+'</div>'+rail+'</div>':u.tab==='calendar'?calendar():u.tab==='project'?project():top('<h1>기록</h1>',areas+btn('newRecord',icon('plus')+'기록','','primary'))+'<div class="card">'+(stream()||blank('아직 기록이 없어요'))+'</div>'
  return `<nav aria-label="주 메뉴"><div class="logo">정리노트</div><div class="links">${nav}</div>
  <div class="sideprojects"><div class="line"><small>프로젝트</small>${btn('newProject',icon('plus'),'','','새 프로젝트')}</div>${projects.map(p=>btn('project',dot(p)+esc(p.title),p.id,u.tab==='project'&&u.project===p.id?'active':'')).join('')}</div>
  <footer>${btn('history',icon('history')+'변경 이력')}${btn('account',icon('settings')+mode()+' · 설정')}</footer></nav>

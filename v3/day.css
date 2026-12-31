@@ -1,0 +1,38 @@
+.trash{color:#757987;padding:0;flex:0 0 44px;order:5}
+.trash:hover,.trash:focus-visible{color:var(--wine);background:#f8e6e7}
+.event .trash{min-height:32px;flex-basis:26px}
+.event .trash svg{width:15px}
+.daybar,.metric,.source{display:flex;align-items:center}
+.daybar{gap:4px;margin-bottom:18px}
+.daybar .primary{margin-left:auto}
+.daydate{font-size:18px;font-weight:650;padding:4px}
+.daylayout{display:grid;grid-template-columns:minmax(265px,340px) minmax(0,1fr);gap:26px;align-items:start}
+.recorder h2{font-size:23px;margin:0 0 8px}
+.recorder p{line-height:1.7;word-break:keep-all}
+.live h2:before{content:'';display:inline-block;border-radius:50%;width:10px;height:10px;background:#addcca;margin:0 10px 3px 0}
+.summary{padding:0 6px 12px}
+.metric{justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.summary button{width:100%;margin:14px 0 6px}
+.moments h2{margin-bottom:16px}
+.moment{display:grid;grid-template-columns:48px 12px minmax(0,1fr);gap:14px;position:relative}
+.moment time{font-size:14px;font-variant-numeric:tabular-nums;padding-top:12px;color:var(--sub)}
+.moment i{margin-top:17px;width:10px;height:10px;border-radius:50%;background:var(--navy)}
+.moment:not(:last-child) i:after{content:'';position:absolute;top:31px;bottom:-12px;margin-left:4px;border-left:1px solid var(--edge)}
+.moment.done i{background:#48826a}.moment.music i{background:#8866a8}.moment.error i{background:var(--wine)}
+.momentText{display:block;width:100%;border-radius:12px;padding:10px 8px 15px;overflow-wrap:anywhere}
+.momentText strong{font-size:16px;display:-webkit-box;overflow:hidden;-webkit-line-clamp:4;-webkit-box-orient:vertical;white-space:pre-line}
+.momentText small,.source small{display:block;font-weight:400}
+.source{flex-direction:row;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.source input{width:22px;height:22px;accent-color:var(--navy)}
+.consent{font-size:14px;line-height:1.6;margin:14px 0;color:var(--wine)}
+@media(max-width:760px){
+ .links{grid-template-columns:repeat(5,1fr)}
+ .month .event .trash{display:none}
+ .grid:not(.month) .event .trash{min-height:44px;flex-basis:44px}
+ .daylayout{display:flex;flex-direction:column;gap:16px;align-items:stretch}
+ .summary{display:flex;flex-wrap:wrap;gap:4px 14px}
+ .summary h2{width:100%}.summary button{margin:6px 0}.metric{gap:6px;border:none;padding:2px}
+ .moment{gap:6px}.momentText{padding-right:0}
+ .daybar{flex-wrap:wrap}.daybar button{padding:6px 8px;min-width:40px}
+ .daydate{font-size:16px}
+}
