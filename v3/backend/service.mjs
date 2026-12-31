@@ -3,6 +3,43 @@ import {apply,visible,empty} from './model.mjs'
 // Reuse only committed snapshots. The transaction validates the version on every request.
 const snapshots=new WeakMap()
 
+// A cold, narrowly scoped lookup can skip unrelated documents.
+async function lookupRows(tx,items,cmd){
+  let rows
+  if(cmd.id){
+    if(!/^[a-f0-9-]{36}$/.test(cmd.id))return []
+    const doc=await tx.get(items.doc(cmd.id))
+    rows=doc.exists?[doc.data()]:[]
+  }else{
+    let query=items
+    if(cmd.completedFrom||cmd.completedTo){
+      if(cmd.completedFrom)query=query.where('completedAt','>=',new Date(cmd.completedFrom+'T00:00:00+09:00').toISOString())
+      if(cmd.completedTo)query=query.where('completedAt','<=',new Date(cmd.completedTo+'T23:59:59.999+09:00').toISOString())
+    }else if(cmd.type&&(cmd.from||cmd.to)){
+      const date=cmd.type==='task'?'due':'date'
+      if(cmd.from)query=query.where(date,'>=',cmd.from)
+      if(cmd.to)query=query.where(date,'<=',cmd.to)
+    }else if(cmd.type)query=query.where('type','==',cmd.type)
+    else if(cmd.project)query=query.where('project','==',cmd.project)
+    else return null
+    rows=(await tx.get(query)).docs.map(d=>d.data())
+    if(cmd.project&&!cmd.type){
+      const tasks=rows.filter(r=>r.type==='task').map(r=>r.id)
+      for(let i=0;i<tasks.length;i+=30){
+        const slots=await tx.get(items.where('task','in',tasks.slice(i,i+30)))
+        rows.push(...slots.docs.map(d=>d.data()))
+      }
+    }
+  }
+  const have=new Set(rows.map(r=>r.id))
+  const parents=[...new Set(rows.filter(r=>r.task&&!have.has(r.task)).map(r=>r.task))]
+  for(let i=0;i<parents.length;i+=100){
+    const docs=await tx.getAll(...parents.slice(i,i+100).map(id=>items.doc(id)))
+    rows.push(...docs.filter(d=>d.exists).map(d=>d.data()))
+  }
+  return rows
+}
+
 // One private Firestore namespace per owner. Never access v2 users/{uid}.
 export async function transact(db, uid, actor, cmd) {
   const root=db.collection('journalsV3').doc(uid)
@@ -16,6 +53,10 @@ export async function transact(db, uid, actor, cmd) {
     if(actor==='자동 기록'&&cmd.action!=='create') throw Error('요약 추가 전용')
     const cached=snapshots.get(db)
     const reuse=cached?.uid===uid && cached.state.version===version
+    if(!reuse&&actor==='GPT'&&cmd.action==='list'){
+      const rows=await lookupRows(tx,items,cmd)
+      if(rows)return search(visible({version,rows},actor),cmd)
+    }
     const state=reuse?{...cached.state}:{...empty(),version,rows:(await tx.get(items)).docs.map(d=>d.data())}
     let hasHistory=reuse && cached.hasHistory
     if(actor==='웹'&&!hasHistory){
