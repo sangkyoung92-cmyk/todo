@@ -11,7 +11,7 @@ export function localDraft(text){
   return [section('주요 발언',lines.slice(0,5)),section('결정 후보',decisions),section('후속 조치 후보',actions)].join('\n\n')
 }
 async function generate(key,parts){
-  const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{
+  const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{
     method:'POST',redirect:'error',credentials:'omit',
     headers:{'Content-Type':'application/json','x-goog-api-key':key},
     body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:0.1,maxOutputTokens:8192}})
@@ -48,16 +48,16 @@ export function openMeeting({project,dialog,show,close,saveNote}){
   <label>전사문 또는 메모<textarea id="textInput" placeholder="녹음 없이 메모만 붙여 넣어도 됩니다."></textarea></label>
   <button class="soft" id="local">메모에서 핵심 문장 추출 · 기기 내</button>
   <details id="ai"><summary>Gemini로 녹음·메모 요약</summary>
-  <small>아래 버튼을 누르면 이 창의 녹음과 입력한 메모가 Google Gemini로 전송됩니다. 사용량에 따라 비용이 발생할 수 있어요. 키는 이 창을 닫으면 지워집니다.</small>
+  <small>아래 버튼을 누르면 이 창의 녹음과 입력한 메모가 Google Gemini 3.5 Flash-Lite로 전송됩니다. 사용량에 따라 비용이 발생할 수 있어요. 키는 이 창을 닫으면 지워집니다.</small>
   <input id="aiKey" aria-label="Gemini API 키" type="password" autocomplete="off" placeholder="Gemini API 키">
   <button class="soft" id="generate">동의하고 전송 · 초안 만들기</button></details>
   <p role="status" id="progress"></p>
   <label>저장할 회의록만 검토<textarea id="draft" maxlength="60000"></textarea></label>
   <label class="inline"><input type="checkbox" id="hiddenNote" checked> 비공개 · GPT에서 숨김</label>
-  <small>원본은 창을 닫으면 사라집니다. 필요한 경우 먼저 내려받으세요. 공유 노트만 문장을 선택해 일정에 연결할 수 있어요.</small>
+  <small>원본은 창을 닫으면 사라집니다. 필요한 경우 먼저 내려받으세요. GPT 조회와 업무 연결을 원하면 비공개를 해제하세요.</small>
   <button id="keep" class="primary">프로젝트에 저장</button>`)
   const el=k=>dialog.querySelector('#'+k)
-  const clips=[],urls=[]
+  const clips=[],urls=[],meetingDay=today()
   let stream,rec,timer,start,timeout,busy=false,closed=false,stopping=false
   const msg=s=>{if(!closed)el('progress').textContent=s}
   function release(){
@@ -69,8 +69,8 @@ export function openMeeting({project,dialog,show,close,saveNote}){
     closed=true
     urls.forEach(url=>URL.revokeObjectURL(url))
     dialog.removeEventListener('cancel',cancel)
-    dialog.innerHTML=''
     close()
+    dialog.innerHTML=''
   }
   function cancel(e){
     e?.preventDefault()
@@ -136,7 +136,7 @@ export function openMeeting({project,dialog,show,close,saveNote}){
     const title=el('mt').value.trim(),body=el('draft').value.trim()
     if(!title||!body||body.length>60000)throw Error('제목과 회의록 내용(6만 자 이내)을 확인해 주세요')
     if(clips.length&&!confirm('회의록만 저장하고 임시 음성을 지울까요?'))return
-    await saveNote({title,body,project:project.id,date:today(),private:el('hiddenNote').checked})
+    await saveNote({title,body,project:project.id,date:meetingDay,private:el('hiddenNote').checked})
     finish()
   })
 }

@@ -1,3 +1,9 @@
+## 정리노트 3.0 업데이트
+
+[회의 녹음, Android 빌드와 기존 데이터 이관 절차](v3/README.md) · [자동 일과 기록 설계](v3/daily-plan.md)
+
+저장소 루트에서 Node 22 이상으로 `node --test v3/tests/*.test.mjs` 를 실행한다. 웹은 /v3/ 경로에서 열고 프로젝트의 회의 기록을 확인한다. 오프라인 연습판에는 마이크와 외부 연결이 없다.
+
 > **정리노트 3 개발판** · [화면과 연동 설정](v3/README.md) · Node 22 이상에서 `node v3/preview.mjs preview.html`로 연습판을 만들어 열고, `node --test v3/tests/flow.test.mjs`로 검사합니다. 기존 앱과 데이터는 유지됩니다.
 
 # 정리노트 (탭 + 탭별 다중 노트)
