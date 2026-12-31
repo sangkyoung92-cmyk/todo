@@ -5,6 +5,9 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.sangkyoung.todo.companion"
+        if (!file('google-services.json').exists()) {
+            applicationIdSuffix ".preview"
+        }
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 30001

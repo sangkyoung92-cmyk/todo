@@ -8,6 +8,6 @@ const script=['backend/model.mjs','data.mjs','views.mjs','forms.mjs','app.mjs'].
   .replace(/const api=.*/,"const api=''")
 ).join('\n')
 if(/\b(import|fetch)\s*\(/.test(script)) throw Error('Standalone build contains external code')
-const html=readFile('index.html').replace('<head>',`<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">`).replace('<link rel="stylesheet" href="style.css">','<style>'+readFile('style.css')+'</style>')
+const html=readFile('index.html').replace('<link rel="manifest" href="./manifest.webmanifest">','').replace('<head>',`<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">`).replace('<link rel="stylesheet" href="style.css">','<style>'+readFile('style.css')+'</style>')
   .replace('<script type="module" src="app.mjs"></script>',()=>'<script type="module">'+script+'</script>')
 writeFileSync(process.argv[2]||'preview.html',html)

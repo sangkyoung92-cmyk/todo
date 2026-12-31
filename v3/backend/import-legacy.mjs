@@ -21,6 +21,7 @@ const dump=async(tx)=>{
 }
 const legacy=await db.runTransaction(dump,{readOnly:true})
 const plan=mapLegacy(legacy,legacy.stamp)
+if(process.env.ALLOW_SHARED_IMPORT!=='yes'&&process.argv.includes('--apply'))throw Error('공유 범위를 확인한 후 ALLOW_SHARED_IMPORT를 설정하세요')
 const existing=await items.get()
 const byId=new Map(existing.docs.map(d=>[d.id,d.data()]))
 const pending=plan.rows.filter(r=>!byId.has(r.id))

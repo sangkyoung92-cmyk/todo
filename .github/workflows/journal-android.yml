@@ -22,7 +22,7 @@ jobs:
         with:
           gradle-version: 8.11.1
       - run: node --test v3/tests/*.test.mjs
-      - run: npm ci && npm run sync
+      - run: npm ci && node scripts/ci-preview.mjs && npm run sync
         working-directory: apps/android/capacitor
       - run: gradle assembleDebug --no-daemon
         working-directory: apps/android/capacitor/android
