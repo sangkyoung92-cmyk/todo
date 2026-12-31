@@ -13,10 +13,10 @@ function persistPractice(state){
 }
 export const mode=()=>user?'개인 계정':memory?'임시 · 저장 안 됨':'연습 공간'
 export const scope=()=>user?.uid||'practice'
-export async function connect(email,password){
+export async function connect(email,password,useExisting=false){
   if(!api.startsWith('https://')) throw Error('서버 연결 주소가 아직 설정되지 않았어요')
   const {login}=await import('./account.mjs')
-  user=await login(email,password)
+  user=await login(email,password,useExisting)
   try{
     const state=await read()
     localStorage.setItem('journal.v3.connected','1')
