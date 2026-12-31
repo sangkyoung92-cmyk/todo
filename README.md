@@ -1,3 +1,5 @@
+> **정리노트 3 개발판** · [화면과 연동 설정](v3/README.md) · Node 22 이상에서 `node v3/preview.mjs preview.html`로 연습판을 만들어 열고, `node --test v3/tests/flow.test.mjs`로 검사합니다. 기존 앱과 데이터는 유지됩니다.
+
 # 정리노트 (탭 + 탭별 다중 노트)
 
 초보자 기준으로 바로 구현 가능한 **설계도 + 실행 코드**를 함께 제공합니다.

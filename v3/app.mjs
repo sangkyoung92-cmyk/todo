@@ -1,0 +1,238 @@
+import {today,shift} from './backend/model.mjs'
+import {resume,read,save,api,scope,connect,leave,newer} from './data.mjs'
+import {esc,btn,view} from './views.mjs'
+import {frame,editor,command} from './forms.mjs'
+const $=id=>document.getElementById(id)
+const u={area:'all',tab:'today',day:today(),month:false}
+let state,editing,dirty=false,timer,saving=false,notice,selected=''
+const dialog=$('modal')
+dialog.addEventListener('cancel',()=>{document.body.append($('toast'));editing=null})
+const find=id=>state.rows.find(r=>r.id===id)
+function say(msg){
+ clearTimeout(notice)
+ const el=$('toast')
+ ;(dialog.open?dialog:document.body).append(el)
+ el.textContent=msg
+ notice=setTimeout(()=>el.textContent='',3900)
+}
+function draw(){
+ $('root').innerHTML=view(state,u)
+ selected=''
+ const box=$('body')
+ if(box){
+   box.maxLength=60000
+   box.onselect=()=>selected=box.value.substring(box.selectionStart,box.selectionEnd).trim()
+   box.oninput=()=>{
+     dirty=true
+     $('saved').textContent='편집 중'
+     clearTimeout(timer)
+     timer=setTimeout(()=>safely(flush),850)
+   }
+ }
+}
+function show(html){
+ document.body.append($('toast'))
+ $('toast').textContent=''
+ dialog.innerHTML=html
+ if(!dialog.open)dialog.showModal()
+}
+function close(){
+ document.body.append($('toast'))
+ dialog.close()
+ editing=null
+}
+async function safely(fn){
+ try{await fn()}catch(e){say(e.message)}
+}
+async function write(c){
+ if(saving)throw Error('저장 중이에요. 잠시 후 다시 시도해 주세요')
+ saving=true
+ try{state=await save({...c,version:state.version})}
+ catch(e){
+   if(e.message.startsWith('변경된')){
+     const next=await read()
+     const local=find(c.id), latest=next.rows.find(r=>r.id===c.id)
+     if(local&&latest&&JSON.stringify(local)===JSON.stringify(latest)){
+       state=await save({...c,version:next.version})
+       return
+     }
+     if(dirty&&$('body')){
+       show(frame('노트가 다른 곳에서 변경됐어요','<p>덮어쓰지 않았어요. 작성 중인 글을 복사한 후 최신 내용을 열어 주세요.</p><textarea readonly>'+esc($('body').value)+'</textarea>'+btn('discard','최신 내용 열기','','soft')))
+     }
+   }
+   throw e
+ }finally{saving=false}
+}
+async function flush(){
+ clearTimeout(timer)
+ if(!dirty)return
+ const box=$('body'),body=box.value
+ await write({action:'update',id:u.note,data:{body}})
+ if(body!==box.value)return flush()
+ dirty=false
+ $('saved').textContent='저장됨'
+}
+async function commit(c){
+ await write(c)
+ if(c.action==='create'){
+   const id=state.history[0].target
+   if(c.type==='project'){u.tab='project';u.project=id;u.note=null}
+   if(c.type==='note')u.note=id
+   const r=find(id)
+   if(u.area!=='all'&&r?.area)u.area=r.area
+ }
+ close()
+ draw()
+ say(state.history[0].label)
+}
+function edit(type,id='',seed={}){
+ editing={type,id,seed}
+ show(editor(state,u,type,id,seed))
+}
+function history(){
+ show(frame('변경 이력',(state.history[0]?.before?btn('undo','최근 변경 되돌리기','','soft'):'')+state.history.map(h=>'<p><small>'+esc(h.actor)+' · '+new Date(h.now).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+'</small><br>'+esc(h.label)+'</p>').join('')||'변경 이력이 없어요'))
+}
+function search(){
+ show(frame('전체 검색','<input id="q" autofocus placeholder="프로젝트, 할 일, 노트, 기록"><div id="hits"></div>'))
+ const filter=()=>{
+   const term=$('q').value.trim().toLowerCase()
+   $('hits').innerHTML=state.rows.filter(r=>r.type!=='slot'&&[r.title,r.body,r.owner,r.quote].join(' ').toLowerCase().includes(term)).slice(0,60).map(r=>btn(r.type==='note'?'openNote':r.type==='project'?'project':'edit',esc(r.title||r.body.slice(0,60)),r.id,'record')).join('')||'결과가 없어요'
+ }
+ $('q').oninput=filter
+ $('q').focus()
+ filter()
+}
+async function act(a,id){
+ if(a==='close')return close()
+ if(a==='discard'){
+   const next=await read()
+   dirty=false
+   state=next
+   close()
+   return draw()
+ }
+ await flush()
+ const r=find(id)
+ if(a==='edit')return edit(r.type,id,r)
+ if(a==='newProject')return edit('project')
+ if(a==='newNote')return edit('note')
+ if(a==='newRecord')return edit('record')
+ if(a==='addOn')u.day=id
+ if(['newTask','addOn'].includes(a))return edit('task')
+ if(a==='plan')return edit('slot','',{task:id})
+ if(a==='saveNote')return say('저장됨')
+ if(a==='extract'){
+   const n=find(u.note)
+   if(!selected||!n.body.includes(selected))throw Error('노트에서 할 일로 만들 문장을 먼저 선택해 주세요')
+   if(selected.length>300)throw Error('300자 이내로 선택해 주세요')
+   const existing=state.rows.find(x=>x.note===n.id&&x.quote===selected)
+   if(existing)return edit('task',existing.id,existing)
+   return edit('task','',{title:selected,quote:selected,project:n.project,note:n.id,area:n.area})
+ }
+ if(a==='tick'&&r.type==='task'){
+   const instances=state.rows.filter(x=>x.task===id)
+   if(instances.length===1)return commit({action:'update',id:instances[0].id,data:{done:!instances[0].done}})
+   if(instances.length>1)return edit('task',id,r)
+ }
+ if(a==='tick')return commit({action:'update',id,data:r.type==='slot'?{done:!r.done}:{status:r.status==='done'?'todo':'done'}})
+ if(a==='delete')return confirm('이 항목을 삭제할까요?')&&commit({action:'delete',id})
+ if(a==='undo')return commit({action:'undo'})
+ if(a==='history')return history()
+ if(a==='search')return search()
+ if(a==='account')return show(frame('저장 공간','<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('refresh','새로고침')))
+ if(a==='login'||a==='logout'){
+   state=await (a==='login'?connect():leave())
+   Object.assign(u,{tab:'today',area:'all',project:null,note:null})
+ }
+ if(a==='refresh')state=await read()
+ if(a==='nav') {u.tab=id;if(id==='today')u.day=today()}
+ if(a==='area')u.area=id
+ if(a==='datePicker'){
+   show(frame('날짜로 이동','<form id="jump"><input type="date" required name="day" value="'+u.day+'"><button class="primary">이동</button></form>'))
+   return
+ }
+ if(a==='project'||a==='openNote'){
+   Object.assign(u,{tab:'project',area:'all',project:r.project||id,note:a==='openNote'?id:null})
+ }
+ if(a==='day')u.day=id
+ if(a==='now')u.day=today()
+ if(a==='week'||a==='month')u.month=a==='month'
+ if(a==='prev'||a==='next'){
+   const n=a==='prev'?-1:1
+   if(u.tab==='calendar'&&u.month){
+     const d=new Date(u.day.slice(0,8)+'01T00:00Z')
+     d.setUTCMonth(d.getUTCMonth()+n)
+     u.day=d.toISOString().slice(0,10)
+   }else u.day=shift(u.day,u.tab==='calendar'?7*n:n)
+ }
+ close()
+ draw()
+}
+document.onpointerdown=e=>{
+ if(e.target.closest('[data-a="extract"]')&&$('body')){
+   const box=$('body')
+   const part=box.value.slice(box.selectionStart,box.selectionEnd).trim()
+   if(part)selected=part
+ }
+}
+document.onclick=e=>{
+ const b=e.target.closest('[data-a]')
+ if(b)safely(()=>act(b.dataset.a,b.dataset.id))
+}
+document.onsubmit=e=>{
+ e.preventDefault()
+ const f=e.target
+ safely(async()=>{
+   await flush()
+   if(f.id==='jump'){u.day=f.elements.day.value;close();draw();return}
+   if(f.id==='emailLogin'){
+     state=await connect(f.elements.email.value,f.elements.password.value)
+     Object.assign(u,{tab:'today',area:'all',project:null,note:null})
+     close()
+     draw()
+     return
+   }
+   if(f.id==='quick')return commit({action:'create',type:'task',data:{title:f.elements.title.value.trim(),area:f.elements.area.value},dates:[u.day]})
+   const {type,id,seed}=editing
+   await commit(command(f,type,id,seed,u))
+ })
+}
+document.onkeydown=e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog.open){e.preventDefault();safely(()=>act('search'))}
+}
+document.ondragstart=e=>{
+ const id=e.target.closest('[data-drag]')?.dataset.drag
+ if(id)e.dataTransfer.setData('application/x-journal',id)
+}
+document.ondragover=e=>{if(e.target.closest('[data-drop]'))e.preventDefault()}
+document.ondrop=e=>{
+ const date=e.target.closest('[data-drop]')?.dataset.drop
+ const id=e.dataTransfer.getData('application/x-journal')
+ if(date&&find(id)?.type==='slot'){
+   e.preventDefault()
+   safely(()=>commit({action:'update',id,data:{date}}))
+ }
+}
+async function sync(){
+ if(document.hidden||saving||dirty||dialog.open||document.activeElement?.matches('input,textarea'))return
+ const old=state
+ if(scope()==='practice'||await newer(old.version)){
+   const next=await read()
+   if(old===state&&!saving&&!dirty&&!dialog.open&&!document.activeElement?.matches('input,textarea')&&next.version!==old.version){state=next;draw()}
+ }
+}
+window.onbeforeunload=e=>{if(dirty||saving){e.preventDefault();e.returnValue=true}}
+window.onstorage=()=>safely(sync)
+window.onfocus=()=>safely(sync)
+setInterval(()=>safely(sync),30000)
+safely(async()=>{
+ try{state=api?await resume():await read();draw()}
+ catch(e){
+   $('root').textContent='계정 연결에 실패했습니다. '
+   const retry=document.createElement('button')
+   retry.textContent='다시 로그인'
+   retry.onclick=()=>safely(async()=>{state=await leave();draw();await act('account')})
+   $('root').append(retry)
+   throw e
+ }
+})
