@@ -36,11 +36,13 @@ import java.util.regex.*;
 import kr.myday.privatejournal.Daybook.Photo;
 
 public final class MainActivity extends Activity {
-    private int BG,CARD,CARD2,INK,MUTED,ACCENT,ON_ACCENT,LINE,DANGER,ON_DANGER,FAVORITE;private boolean dark;
+    private int BG,CARD,CARD2,INK,MUTED,ACCENT,ON_ACCENT,LINE,DANGER,ON_DANGER,FAVORITE;
     private ScrollView contentScroll;private String renderedScreen="";private final Map<String,Integer> scrollPositions=new HashMap<>();
     private final ExecutorService worker=Executors.newSingleThreadExecutor(),thumbs=Executors.newFixedThreadPool(2);
     private final LruCache<Long,Bitmap> thumbCache=new LruCache<>(80);
-    private Store store; private LinearLayout root,body;private LocalDate day=LocalDate.now();private YearMonth month=YearMonth.now();private int tab=0;private String page="";
+    private String section="device";
+    private String landing="";
+    private Store store; private LinearLayout root,body;private LocalDate day=LocalDate.now();private YearMonth month=YearMonth.now();private String page="";
     private Runnable afterGrant;private boolean busy=false,unlocked=false,prompting=false;private long stoppedAt=0;
     private final Handler ticker=new Handler(Looper.getMainLooper());private final MediaPlayerHolder player=new MediaPlayerHolder();private Entry exporting;
     private AlertDialog videoDialog;
@@ -48,15 +50,21 @@ public final class MainActivity extends Activity {
     private static final int[] WINDOW_HOURS={6,4,0};
     @Override public void onCreate(Bundle state){super.onCreate(state);
         if(!JournalSession.active(this)||!JournalSession.current().equals(getIntent().getStringExtra("uid")==null?JournalSession.current():getIntent().getStringExtra("uid"))){finish();return;}
-        if(getIntent().getBooleanExtra("settings",false))tab=2;
+        section=getIntent().getStringExtra("section");
+        if(section==null)section="device";
+        landing=switch(section){
+            case "timeline","places","search","history","recordings" -> section;
+            default -> "";
+        };
+        page=landing;
         if(state==null && getIntent().hasExtra("day")) day=LocalDate.parse(getIntent().getStringExtra("day"));
         month=YearMonth.from(day);
-        store=new Store(this);if(state!=null){homeTab=state.getInt("homeTab");day=LocalDate.parse(state.getString("day",LocalDate.now().toString()));tab=state.getInt("tab",0);page=state.getString("page","");month=YearMonth.from(day);Bundle savedScroll=state.getBundle("scrollPositions");if(savedScroll!=null)for(String key:savedScroll.keySet())scrollPositions.put(key,savedScroll.getInt(key));}getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,back);
+        store=new Store(this);if(state!=null){section=state.getString("section",section);day=LocalDate.parse(state.getString("day",LocalDate.now().toString()));page=state.getString("page","");month=YearMonth.from(day);Bundle savedScroll=state.getBundle("scrollPositions");if(savedScroll!=null)for(String key:savedScroll.keySet())scrollPositions.put(key,savedScroll.getInt(key));}getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,back);
         setRecentsScreenshotEnabled(!lockOn());openFrom(getIntent());Nightly.scheduleDaily(this);Nightly.queueListen(this);render();}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);openFrom(i);render();}
     private void openFrom(Intent i){String d=i==null?null:i.getStringExtra("openDay");if(d!=null){try{day=LocalDate.parse(d);page="timeline";}catch(Exception ignored){}i.removeExtra("openDay");}}
     @Override public void onStop(){stoppedAt=android.os.SystemClock.elapsedRealtime();super.onStop();}
-    @Override public void onSaveInstanceState(Bundle b){b.putInt("homeTab",homeTab);b.putString("day",day.toString());b.putInt("tab",tab);b.putString("page",page);rememberScroll();Bundle positions=new Bundle();for(var item:scrollPositions.entrySet())positions.putInt(item.getKey(),item.getValue());b.putBundle("scrollPositions",positions);super.onSaveInstanceState(b);}
+    @Override public void onSaveInstanceState(Bundle b){b.putString("section",section);b.putString("day",day.toString());b.putString("page",page);rememberScroll();Bundle positions=new Bundle();for(var item:scrollPositions.entrySet())positions.putInt(item.getKey(),item.getValue());b.putBundle("scrollPositions",positions);super.onSaveInstanceState(b);}
     @Override public void onResume(){super.onResume();if(store==null||!JournalSession.active(this)){finish();return;}
         // Re-lock after 30 s away; permission dialogs and pickers shorter than that do not ask again.
         if(lockOn()&&stoppedAt>0&&android.os.SystemClock.elapsedRealtime()-stoppedAt>30000)unlocked=false;stoppedAt=0;
@@ -66,18 +74,17 @@ public final class MainActivity extends Activity {
     @Override public void onPause(){player.stop();if(videoDialog!=null)videoDialog.dismiss();ticker.removeCallbacksAndMessages(null);super.onPause();}
     @Override public void onDestroy(){player.stop();worker.shutdown();thumbs.shutdownNow();super.onDestroy();}
     // Android 16 routes back through OnBackInvokedDispatcher, so onBackPressed is not used.
-    private final android.window.OnBackInvokedCallback back=()->{if(!page.isEmpty()){page="";render();}else finish();};
+    private final android.window.OnBackInvokedCallback back=()->{if(!page.isEmpty()&&!page.equals(landing)){page=landing;render();}else finish();};
     private SharedPreferences options(){return JournalSession.prefs(this,"options");}
 
     // ---------- look ----------
     private void palette(){
-        String theme=options().getString("theme","dark");
-        dark=theme.equals("dark")||theme.equals("system")&&(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-        JournalPalette colors=JournalPalette.of(options().getString("colorMood","forest"),dark);
-        BG=colors.background();CARD=colors.surface();CARD2=colors.inset();INK=colors.ink();MUTED=colors.muted();ACCENT=colors.accent();ON_ACCENT=colors.onAccent();LINE=colors.border();DANGER=colors.danger();ON_DANGER=colors.onDanger();FAVORITE=colors.favorite();
+        BG=0xfff4f4f6; CARD=0xffffffff; CARD2=0xffe6e7ec; INK=0xff181b24; MUTED=0xff5d616d;
+        ACCENT=0xff1d2536; ON_ACCENT=0xffffffff; LINE=0xffe2e3e8;
+        DANGER=0xff8e2f3c; ON_DANGER=0xffffffff; FAVORITE=0xff886627;
     }
     private AlertDialog.Builder dialog(){
-        return new AlertDialog.Builder(this,JournalPalette.nativeTheme(options().getString("colorMood","forest"),dark)){
+        return new AlertDialog.Builder(this,R.style.JournalDialog){
             @Override public AlertDialog create(){AlertDialog d=super.create();d.getWindow().getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
                 public void onViewAttachedToWindow(View view){d.getWindow().setBackgroundDrawable(outline(CARD,LINE,24));tintDialog(view);view.post(()->tintDialog(view));}
                 public void onViewDetachedFromWindow(View view){}
@@ -116,39 +123,53 @@ public final class MainActivity extends Activity {
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     private String clock(long t){return Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).format(CLOCK);}
 
-    private String screenKey(){return tab+"|"+page+"|"+day+(tab==0&&page.isEmpty()?"|"+homeTab:"")+(tab==1&&page.isEmpty()?"|"+month:"");}
+    private String screenKey(){return section+"|"+page+"|"+day;}
     private void rememberScroll(){if(contentScroll!=null&&!renderedScreen.isEmpty())scrollPositions.put(renderedScreen,contentScroll.getScrollY());}
     @Override public void onConfigurationChanged(Configuration config){super.onConfigurationChanged(config);render();}
     private void render(){
         if(!JournalSession.active(this)){finish();return;}
         rememberScroll();renderedScreen=screenKey();int restoreY=scrollPositions.getOrDefault(renderedScreen,0);
-        ticker.removeCallbacksAndMessages(null);palette();root=col();root.setFocusableInTouchMode(true);root.setBackgroundColor(BG);setContentView(root);root.requestFocus();
-        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(CARD);
-        int light=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;getWindow().getInsetsController().setSystemBarsAppearance(dark?0:light,light);
-        root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());root.setPadding(a.left,a.top,a.right,a.bottom);return insets;});root.requestApplyInsets();
+        ticker.removeCallbacksAndMessages(null);
+        palette();
+        root=col();
+        root.setFocusableInTouchMode(true);
+        boolean sheet=getCallingActivity()!=null;
+        root.setBackground(shape(BG,sheet?24:0));
+        root.setClipToOutline(true);
+        FrameLayout frame=new FrameLayout(this);
+        if(sheet){
+            frame.setBackgroundColor(0x69181b24);
+            frame.setOnClickListener(v->back.onBackInvoked());
+            root.setClickable(true);
+        }
+        int margin=sheet?dp(8):0;
+        int viewport=getWindowManager().getCurrentWindowMetrics().getBounds().height();
+        boolean compact=page.isEmpty()&&(section.equals("audio")||section.equals("video"));
+        int height=sheet?(int)(viewport*(compact?0.56:0.90)):ViewGroup.LayoutParams.MATCH_PARENT;
+        FrameLayout.LayoutParams panel=new FrameLayout.LayoutParams(-1,height,Gravity.BOTTOM);
+        panel.setMargins(margin,0,margin,margin);
+        frame.addView(root,panel);
+        frame.setOnApplyWindowInsetsListener((v,insets)->{
+            android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+            frame.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+            if(sheet && panel.height!=Math.min(height,viewport-bars.top-bars.bottom-margin)){
+                panel.height=Math.min(height,viewport-bars.top-bars.bottom-margin);
+                root.setLayoutParams(panel);
+            }
+            return insets;
+        });
+        setContentView(frame);
+        root.requestFocus();
+        frame.requestApplyInsets();
         ScrollView sc=new ScrollView(this);contentScroll=sc;sc.setTag("page-scroll");sc.setFillViewport(true);sc.setSmoothScrollingEnabled(false);sc.setVerticalScrollBarEnabled(false);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         body=col();int gutter=getResources().getConfiguration().screenWidthDp>=600?48:20;body.setPadding(dp(gutter),dp(20),dp(gutter),dp(32));sc.addView(body);
         if(lockOn()&&!unlocked){lockScreen();return;}
-        if(page.isEmpty()){
-            TextView backToTodo=tappable(text("‹  정리노트로 돌아가기",14,ACCENT),"정리노트로 돌아가기",this::finish);
-            backToTodo.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);full(body,backToTodo);
-        }
         try {
             if(page.equals("usage"))usagePage();else if(page.equals("search"))searchPage();else if(page.equals("places"))placesPage();else if(page.equals("timeline"))timelinePage();else if(page.equals("history"))historyPage();else if(page.equals("recordings"))recordingsPage();
-            else if(tab==1)calendarTab();else if(tab==2)settings();else home();
+            else detail();
         }catch(Exception e){body.addView(text("기록을 열지 못했어요. 앱을 다시 열어 주세요.",16,INK));error(e);}
-        if(page.isEmpty())nav();
         sc.post(()->{if(contentScroll==sc)sc.scrollTo(0,restoreY);});
     }
-    private void nav(){
-        LinearLayout nav=row();nav.setBackground(outline(CARD,LINE,0));nav.setPadding(0,dp(6),0,dp(6));
-        String[] icons={"⌂","▦","⚙"},labels={"홈","캘린더","설정"};
-        for(int i=0;i<3;i++){final int t=i;LinearLayout item=col();item.setGravity(Gravity.CENTER);item.setMinimumHeight(dp(64));item.setPadding(0,dp(8),0,dp(8));int color=tab==i?ACCENT:MUTED;item.setSelected(tab==i);item.setStateDescription(tab==i?"선택됨":"");
-            TextView icon=text(icons[i],22,color);icon.setGravity(Gravity.CENTER);item.addView(icon);TextView label=text(labels[i],12,color);label.setGravity(Gravity.CENTER);item.addView(label);
-            tappable(item,labels[i],()->{tab=t;if(t==1)month=YearMonth.from(day);render();});nav.addView(item,new LinearLayout.LayoutParams(0,-2,1));}
-        full(root,nav);
-    }
-
     // ---------- record window ----------
     private int windowHour(){return Daybook.windowHour(this);}
     private String windowLabel(int h){return String.format(Locale.KOREAN,"%02d:00 ~ %s",h,h==0?"24:00":String.format(Locale.KOREAN,"익일 %02d:00",h));}
@@ -189,20 +210,6 @@ public final class MainActivity extends Activity {
 
     // ---------- 홈 ----------
     private List<Entry> timelineOf(LocalDate d) throws Exception{return Daybook.timeline(store,d);}
-    private int homeTab;
-    private void homeTabs(int count){
-        LinearLayout bar=row();bar.setBackground(shape(CARD2,18));bar.setPadding(dp(4),dp(4),dp(4),dp(4));
-        String[] labels={"하루",count==0?"할 일":"할 일 "+count,"수집 자료"};
-        for(int i=0;i<labels.length;i++){
-            int index=i;boolean active=i==homeTab;
-            TextView t=text(labels[i],14,active?ON_ACCENT:INK);
-            if(active){t.setBackground(shape(ACCENT,15));t.setTypeface(null,Typeface.BOLD);}
-            t.setSelected(active);
-            bar.addView(tappable(t,labels[i],()->{homeTab=index;render();}),new LinearLayout.LayoutParams(0,-2,1));
-        }
-        full(body,bar);gap(body,18);
-    }
-
     private void dayOverview(List<Entry> timeline,List<Entry> collected,int count,long[] w) throws Exception {
         LinearLayout c=card(body);
         LinearLayout top=row();full(c,top);
@@ -234,8 +241,8 @@ public final class MainActivity extends Activity {
         if(recordings>0)stats.add("녹음 "+recordings+"건");
         String detail=stats.isEmpty()?"사진, 일정, 위치 등 기록할 항목을 선택하세요.":String.join("   ·   ",stats);
         summary.addView(text(detail,14,MUTED));
-        tappable(summary,"모인 자료 "+detail,()->{homeTab=2;render();});
-        if(count>0)full(body,button("녹음에서 찾은 할 일 "+count+"개 확인하기",false,()->{homeTab=1;render();}));
+        tappable(summary,"모인 자료 "+detail,()->{section="sources";render();});
+        if(count>0)full(body,button("녹음에서 찾은 할 일 "+count+"개 확인하기",false,()->{section="tasks";render();}));
         liveDay(w,collected,timeline,mood);
         recordCard(collected);memoryCard();
     }
@@ -264,26 +271,8 @@ public final class MainActivity extends Activity {
     }
 
     private void liveDay(long[] window,List<Entry> collected,List<Entry> timeline,String mood){
-        List<Entry> events=calendar(window[0],window[1],day);
-        events.addAll(timeline);
-        for(Entry place:stays(collected)){
-            String name=place.sub.isBlank()?"위치 기록":place.sub;
-            events.add(new Entry(day.toString(),place.time,"위치",name,true));
-        }
-        for(Entry e:collected) if(e.kind.equals("녹음")) events.add(e);
-        Map<Long,Integer> photosByMinute=new TreeMap<>();
-        for(Photo photo:photos(window[0],window[1])) photosByMinute.merge(photo.time()/60000,1,Integer::sum);
-        photosByMinute.forEach((minute,count)->events.add(
-            new Entry(day.toString(),minute*60000,"사진","사진 "+count+"장",true)));
-        File[] videos=VideoRecorder.directory(this).listFiles(file->file.getName().endsWith(".mp4"));
-        if(videos!=null) for(File file:videos){
-            long at;
-            try {
-                at=LocalDateTime.parse(file.getName().substring(0,23),DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm-ss-SSS"))
-                    .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-            } catch(RuntimeException invalidName){at=file.lastModified();}
-            if(at>=window[0] && at<window[1])events.add(new Entry(day.toString(),at,"영상","영상 저장",true));
-        }
+        List<Entry> events=DayFeed.local(this,day,window,collected,timeline);
+        events.addAll(calendar(window[0],window[1],day));
         events.sort(Comparator.comparingLong(e->e.time));
         List<String> lines=new ArrayList<>();
         if(!mood.equals("아직 고르지 않았어요")) lines.add("마음 · "+mood);
@@ -328,6 +317,10 @@ public final class MainActivity extends Activity {
         LinearLayout photoCard=sourceCard(body,"📷","사진",photosAllowed());LinearLayout grid=col();full(photoCard,grid);
         if(!photosAllowed()){photoGrid(grid,Collections.emptyList(),0);gap(photoCard,10);photoCard.addView(text("탭하여 허용",13,MUTED));tappable(photoCard,"사진 연결하기",this::askPhotos);}
         else{List<Photo> list=photos(w[0],w[1]);photoGrid(grid,list,list.size());gap(photoCard,10);photoCard.addView(text(list.isEmpty()?"이 날 찍은 사진이 없어요":"사진 "+list.size()+"장",13,MUTED));tappable(photoCard,"사진",this::makeTimeline);}
+        if(section.equals("photos")){
+            if(photosAllowed())full(body,button("사진 접근 설정",false,this::openAppSettings));
+            return;
+        }
         // 일정
         LinearLayout cal=sourceCard(body,"📅","업무노트 일정",true);
         {List<Entry> events=calendar(w[0],w[1],day);if(events.isEmpty())cal.addView(text("일정이 없어요",14,MUTED));
@@ -342,30 +335,43 @@ public final class MainActivity extends Activity {
         full(body,loc);gap(body,12);
         recordCard(collected);videoCard();usageCard();
     }
-    private void home() throws Exception {
-        LinearLayout header=row();TextView date=heading(day.format(TITLE)+"  ⌄",24);tappable(date,"날짜 바꾸기",this::dateSheet);header.addView(date,new LinearLayout.LayoutParams(0,-2,1));
-        header.addView(tappable(text("⌕",28,INK),"검색",()->{page="search";render();}),new LinearLayout.LayoutParams(dp(48),-2));
-        header.addView(tappable(text("↺",28,INK),"지난 기록",()->{page="history";render();}));full(body,header);gap(body,18);
+    private void detail() throws Exception {
+        String title=switch(section){
+            case "settings" -> "하루 설정";
+            case "audio" -> "녹음 관리";
+            case "video" -> "영상 관리";
+            case "photos" -> "사진";
+            case "sources" -> "수집 자료";
+            case "reviews" -> "돌아보기";
+            case "tasks" -> "할 일 제안";
+            default -> "기기 기록";
+        };
+        LinearLayout header=row();
+        header.addView(tappable(text("‹",30,INK),"뒤로",this::finish),new LinearLayout.LayoutParams(dp(48),-2));
+        header.addView(heading(title,21),new LinearLayout.LayoutParams(0,-2,1));
+        full(body,header);
+        gap(body,12);
+        if(section.equals("settings")){settings();return;}
         long[] w=window(day);
         List<Entry> collected=store.range(w[0],w[1]);
-        List<Entry> timeline=timelineOf(day);
-        List<String> tasks=JournalLinks.suggestions(collected);
-        homeTabs(tasks.size());
-        if(homeTab==0)dayOverview(timeline,collected,tasks.size(),w);
-        else if(homeTab==1)taskInbox(tasks);
-        else sourceDetails(w,collected);
-        String err=options().getString("captureError","");if(!err.isEmpty()){LinearLayout warn=card(body);warn.addView(text(err,13,DANGER));tappable(warn,"안내 닫기",()->{options().edit().remove("captureError").apply();render();});}
-        // CTA
-        boolean made=false;for(Entry e:timeline)if(e.kind.equals("AI"))made=true;
-        LinearLayout cta=row();cta.setTag("home-action");cta.setPadding(dp(20),dp(16),dp(20),dp(16));cta.setBackground(shape(ACCENT,24));
-        int ctaInk=ON_ACCENT;TextView clockIcon=text("◷",34,ctaInk);cta.addView(clockIcon);LinearLayout words=col();words.setPadding(dp(14),0,0,0);
-        TextView main=text(timeline.isEmpty()?"타임라인 만들기":"타임라인 보기",18,ctaInk);main.setTypeface(null,Typeface.BOLD);words.addView(main);words.addView(text(timeline.isEmpty()?"오늘의 순간을 하나로":timeline.size()+"개의 장면"+(made?"":" · 아직 AI 정리 전"),13,ctaInk));
-        cta.addView(words,new LinearLayout.LayoutParams(0,-2,1));cta.addView(text("→",26,ctaInk));
-        tappable(cta,main.getText().toString(),()->{if(timelineOf0().isEmpty())makeTimeline();else{page="timeline";render();}});
-        if(getResources().getConfiguration().screenHeightDp<480){LinearLayout.LayoutParams actionLayout=new LinearLayout.LayoutParams(-1,-2);actionLayout.bottomMargin=dp(16);body.addView(cta,2,actionLayout);}else{LinearLayout dock=col();dock.setPadding(dp(20),dp(8),dp(20),dp(10));dock.setBackgroundColor(BG);full(dock,cta);full(root,dock);}
-        if(homeTab!=0){TextView manual=text("＋ 직접 기록하기",14,MUTED);manual.setGravity(Gravity.CENTER);manual.setPadding(0,dp(10),0,dp(10));full(body,tappable(manual,"직접 기록하기",()->edit(null)));}
+        body.addView(text(day.format(TITLE),14,MUTED));
+        gap(body,12);
+        switch(section){
+            case "audio" -> {recordCard(collected);full(body,button("예약 녹음",false,this::scheduleSheet));}
+            case "video" -> videoCard();
+            case "photos","sources" -> sourceDetails(w,collected);
+            case "reviews" -> {reviews();memoryCard();}
+            case "tasks" -> taskInbox(JournalLinks.suggestions(collected));
+            default -> {
+                dayOverview(timelineOf(day),collected,JournalLinks.suggestions(collected).size(),w);
+                full(body,button("장면과 타임라인",false,()->{page="timeline";render();}));
+                full(body,button("수집 자료",false,()->{section="sources";render();}));
+            }
+        }
+        String error=options().getString("captureError","");
+        if(!error.isEmpty())full(body,text(error,14,DANGER));
     }
-    private List<Entry> timelineOf0(){try{return timelineOf(day);}catch(Exception e){return Collections.emptyList();}}
+
     private LinearLayout sourceCard(LinearLayout parent,String icon,String label,boolean on){
         LinearLayout c=col();c.setPadding(dp(20),dp(20),dp(20),dp(20));c.setBackground(outline(CARD,LINE,22));
         if(parent!=null){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(16);parent.addView(c,lp);}
@@ -404,7 +410,7 @@ public final class MainActivity extends Activity {
     // ---------- 검색 ----------
     private String query="";
     private void searchPage() throws Exception {
-        LinearLayout header=row();header.addView(tappable(text("‹",30,INK),"뒤로",()->{page="";query="";render();}),new LinearLayout.LayoutParams(dp(48),-2));
+        LinearLayout header=row();header.addView(tappable(text("‹",30,INK),"뒤로",back::onBackInvoked),new LinearLayout.LayoutParams(dp(48),-2));
         EditText box=input("장면, 사람, 장소, 녹음 내용 검색",query,false);box.setBackground(outline(CARD,LINE,16));box.setPadding(dp(14),dp(12),dp(14),dp(12));header.addView(box,new LinearLayout.LayoutParams(0,-2,1));full(body,header);gap(body,12);
         LinearLayout results=col();full(body,results);List<Entry> all=store.list(null);
         Runnable run=()->{results.removeAllViews();String q=query.trim();if(q.length()<1){results.addView(text("두 글자 이상 넣으면 더 정확해요. 받아쓴 녹음 내용까지 찾아요.",13,MUTED));return;}
@@ -420,7 +426,7 @@ public final class MainActivity extends Activity {
 
     // ---------- 장소 ----------
     private void placesPage() throws Exception {
-        LinearLayout header=row();header.addView(tappable(text("‹",30,INK),"뒤로",()->{page="";render();}),new LinearLayout.LayoutParams(dp(48),-2));header.addView(heading("머문 곳 · "+day.format(TITLE),20),new LinearLayout.LayoutParams(0,-2,1));full(body,header);gap(body,12);
+        LinearLayout header=row();header.addView(tappable(text("‹",30,INK),"뒤로",back::onBackInvoked),new LinearLayout.LayoutParams(dp(48),-2));header.addView(heading("머문 곳 · "+day.format(TITLE),20),new LinearLayout.LayoutParams(0,-2,1));full(body,header);gap(body,12);
         full(body,button(LocationRecorder.active?"● 위치 기록 중 · 중지하기":locationAllowed()?"위치 기록 시작":"위치 연결하기",!LocationRecorder.active,this::locationAction));gap(body,14);
         long[] w=window(day);List<Entry> points=store.range(w[0],w[1]);List<Entry> stays=stays(points);
         if(stays.isEmpty()){TextView empty=text("이 날 남은 위치 기록이 없어요.",15,MUTED);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(40),0,dp(40));full(body,empty);return;}
@@ -448,7 +454,7 @@ public final class MainActivity extends Activity {
     // ---------- 돌아보기 ----------
     private static String reviewId(String period){return UUID.nameUUIDFromBytes(("review|"+period).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
     private void reviews() throws Exception {
-        LocalDate weekEnd=LocalDate.now(),weekStart=weekEnd.minusDays(6);String weekKey=weekStart+"~"+weekEnd,monthKey=month.toString();
+        LocalDate weekEnd=day,weekStart=weekEnd.minusDays(6);String weekKey=weekStart+"~"+weekEnd,monthKey=month.toString();
         section("AI 돌아보기");LinearLayout g=group();
         for(String[] p:new String[][]{{"week",weekKey,"최근 7일 돌아보기",weekStart.getMonthValue()+"/"+weekStart.getDayOfMonth()+" ~ "+weekEnd.getMonthValue()+"/"+weekEnd.getDayOfMonth()},{"month",monthKey,month.getMonthValue()+"월 돌아보기",month.getYear()+"년 "+month.getMonthValue()+"월"}}){
             Entry saved=null;for(Entry e:store.list(p[0].equals("week")?weekStart.toString():month.atDay(1).toString()))if(e.id.equals(reviewId(p[1])))saved=e;final Entry have=saved;
@@ -483,7 +489,7 @@ public final class MainActivity extends Activity {
         TextView main=heading(on?elapsed(System.currentTimeMillis()-Recorder.startedAt):recs.isEmpty()?"녹음이 없어요":"녹음 "+recs.size()+"개",17);words.addView(main);
         java.time.ZonedDateTime nextRec=Recorder.armed?Recorder.next(this):null;
         words.addView(text(on?"● 녹음 중 · 폰에만 저장돼요":nextRec!=null?"⏰ 예약 대기 · 다음 "+nextRec.format(DateTimeFormatter.ofPattern("M/d HH:mm")):recs.isEmpty()?"버튼을 누르면 녹음을 시작해요":"총 "+total/60000+"분 · 탭하여 듣기",13,on?DANGER:MUTED));
-        TextView rec=text(on?"■":"REC",on?20:15,on?ON_DANGER:ON_ACCENT);rec.setTypeface(null,Typeface.BOLD);rec.setGravity(Gravity.CENTER);rec.setBackground(shape(on?DANGER:ACCENT,24));
+        TextView rec=text(on?"중지":"시작",on?20:15,on?ON_DANGER:ON_ACCENT);rec.setTypeface(null,Typeface.BOLD);rec.setGravity(Gravity.CENTER);rec.setBackground(shape(on?DANGER:ACCENT,24));
         r.addView(tappable(rec,on?"녹음 중지":"녹음 시작",this::toggleRecording),new LinearLayout.LayoutParams(dp(64),dp(64)));
         tappable(c,"녹음 목록",()->{page="recordings";render();});
         if(on)ticker.post(new Runnable(){public void run(){if(Recorder.startedAt==0){render();return;}main.setText(elapsed(System.currentTimeMillis()-Recorder.startedAt));ticker.postDelayed(this,1000);}});
@@ -574,7 +580,7 @@ public final class MainActivity extends Activity {
         current.show();
     }
     private void recordingsPage() throws Exception {
-        LinearLayout header=row();header.addView(tappable(text("‹",30,INK),"뒤로",()->{page="";render();}),new LinearLayout.LayoutParams(dp(48),-2));header.addView(heading("녹음",22),new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout header=row();header.addView(tappable(text("‹",30,INK),"뒤로",back::onBackInvoked),new LinearLayout.LayoutParams(dp(48),-2));header.addView(heading("녹음",22),new LinearLayout.LayoutParams(0,-2,1));
         boolean starredOnly=options().getBoolean("starredOnly",false);TextView filter=text(starredOnly?"★ 북마크":"전체",14,INK);filter.setPadding(dp(14),dp(8),dp(14),dp(8));filter.setBackground(outline(CARD2,LINE,18));
         header.addView(tappable(filter,starredOnly?"북마크만 보는 중":"전체 보는 중",()->{options().edit().putBoolean("starredOnly",!starredOnly).apply();render();}));full(body,header);gap(body,10);
         // Week strip like the original: tap a day to see its recordings.
@@ -625,8 +631,8 @@ public final class MainActivity extends Activity {
     private void scheduleSheet(){
         int[] s=Recorder.schedule(this);int[] start={s[0]},end={s[1]},days={s[2]};LinearLayout p=form();
         Button from=button("",false,()->{}),to=button("",false,()->{});Runnable label=()->{from.setText(String.format(Locale.KOREAN,"시작 %02d:%02d",start[0]/60,start[0]%60));to.setText(String.format(Locale.KOREAN,"종료 %02d:%02d",end[0]/60,end[0]%60)+(end[0]<=start[0]?" (다음 날)":""));};label.run();
-        from.setOnClickListener(v->new TimePickerDialog(this,JournalPalette.nativeTheme(options().getString("colorMood","forest"),dark),(x,h,m)->{start[0]=h*60+m;label.run();},start[0]/60,start[0]%60,true).show());
-        to.setOnClickListener(v->new TimePickerDialog(this,JournalPalette.nativeTheme(options().getString("colorMood","forest"),dark),(x,h,m)->{end[0]=h*60+m;label.run();},end[0]/60,end[0]%60,true).show());
+        from.setOnClickListener(v->new TimePickerDialog(this,R.style.JournalDialog,(x,h,m)->{start[0]=h*60+m;label.run();},start[0]/60,start[0]%60,true).show());
+        to.setOnClickListener(v->new TimePickerDialog(this,R.style.JournalDialog,(x,h,m)->{end[0]=h*60+m;label.run();},end[0]/60,end[0]%60,true).show());
         full(p,from);gap(p,8);full(p,to);gap(p,12);
         String[] dayNames={"매일","평일","주말"};int[] masks={0b11111110,0b00111110,0b11000000};int cur=0;for(int i=0;i<3;i++)if(masks[i]==days[0])cur=i;
         RadioGroup g=new RadioGroup(this);g.setOrientation(getResources().getConfiguration().fontScale>1.2f?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);for(int i=0;i<3;i++){RadioButton b=new RadioButton(this);b.setText(dayNames[i]);b.setTextColor(INK);b.setId(100+i);g.addView(b);}g.check(100+cur);g.setOnCheckedChangeListener((x,id)->days[0]=masks[id-100]);full(p,g);gap(p,12);
@@ -662,36 +668,8 @@ public final class MainActivity extends Activity {
     }
 
     // ---------- 날짜 시트 ----------
-    private void dateSheet(){
-        LocalDate[] pick={day};YearMonth[] shown={YearMonth.from(day)};LinearLayout p=col();p.setPadding(dp(20),dp(8),dp(20),dp(4));
-        LinearLayout chips=row();full(p,chips);gap(p,12);LinearLayout nav=row();full(p,nav);LinearLayout grid=col();full(p,grid);gap(p,14);
-        LinearLayout range=row();range.addView(text("기록 범위",14,INK),new LinearLayout.LayoutParams(0,-2,1));TextView value=text(windowLabel(windowHour())+"  ⌄",14,INK);value.setPadding(dp(14),dp(8),dp(14),dp(8));value.setBackground(outline(CARD2,LINE,20));range.addView(value);full(p,range);
-        gap(p,6);p.addView(text("이 시간 안에 모인 사진·일정·위치로 타임라인을 만들어요.",12,MUTED));
-        Runnable[] draw={null};draw[0]=()->{chips.removeAllViews();LocalDate today=LocalDate.now();
-            for(LocalDate d:new LocalDate[]{today,today.minusDays(1)}){TextView chip=text((d.equals(today)?"오늘":"어제")+" · "+d.getMonthValue()+"/"+d.getDayOfMonth(),13,d.equals(pick[0])?ON_ACCENT:INK);chip.setPadding(dp(14),dp(8),dp(14),dp(8));chip.setBackground(d.equals(pick[0])?shape(ACCENT,20):outline(CARD2,LINE,20));
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.rightMargin=dp(8);chips.addView(tappable(chip,chip.getText().toString(),()->{pick[0]=d;shown[0]=YearMonth.from(d);draw[0].run();}),lp);}
-            nav.removeAllViews();nav.addView(tappable(text("‹",24,INK),"이전 달 보기",()->{shown[0]=shown[0].minusMonths(1);draw[0].run();}),new LinearLayout.LayoutParams(dp(48),-2));
-            TextView m=heading(shown[0].getYear()+"년 "+shown[0].getMonthValue()+"월",16);m.setGravity(Gravity.CENTER);nav.addView(m,new LinearLayout.LayoutParams(0,-2,1));
-            TextView next=text("›",24,shown[0].isBefore(YearMonth.now())?INK:LINE);next.setGravity(Gravity.END);nav.addView(tappable(next,"다음 달 보기",()->{if(shown[0].isBefore(YearMonth.now())){shown[0]=shown[0].plusMonths(1);draw[0].run();}}),new LinearLayout.LayoutParams(dp(48),-2));
-            grid.removeAllViews();monthGrid(grid,shown[0],44,(d,cell)->{boolean future=d.isAfter(LocalDate.now());TextView n=text(""+d.getDayOfMonth(),14,future?LINE:d.equals(pick[0])?ON_ACCENT:INK);n.setGravity(Gravity.CENTER);
-                cell.setGravity(Gravity.CENTER);cell.addView(n);if(d.equals(pick[0]))cell.setBackground(shape(ACCENT,12));else if(d.equals(LocalDate.now()))cell.setBackground(outline(0,ACCENT,12));
-                cell.setContentDescription(d.format(TITLE)+(future?", 선택할 수 없음":""));if(!future)cell.setOnClickListener(v->{pick[0]=d;draw[0].run();});});};
-        draw[0].run();
-        tappable(value,"기록 범위 바꾸기",()->chooseWindow(()->value.setText(windowLabel(windowHour())+"  ⌄")));
-        dialog().setTitle("타임라인을 만들 날짜").setView(scroll(p)).setNegativeButton("취소",null).setPositiveButton("확인",(d,w)->{day=pick[0];render();}).show();
-    }
-    private interface Cell{void draw(LocalDate d,LinearLayout cell);}
-    private void monthGrid(LinearLayout grid,YearMonth ym,int height,Cell cell){
-        LinearLayout head=row();String[] names={"일","월","화","수","목","금","토"};for(int i=0;i<7;i++){TextView t=text(names[i],12,i==0?DANGER:i==6?ACCENT:MUTED);t.setGravity(Gravity.CENTER);head.addView(t,new LinearLayout.LayoutParams(0,dp(28),1));}full(grid,head);
-        int lead=ym.atDay(1).getDayOfWeek().getValue()%7,days=ym.lengthOfMonth();
-        for(int start=-lead;start<days;start+=7){LinearLayout line=row();line.setGravity(Gravity.TOP);
-            for(int i=0;i<7;i++){int n=start+i;LinearLayout c=col();c.setPadding(dp(2),dp(4),dp(2),dp(4));if(n>=0&&n<days)cell.draw(ym.atDay(n+1),c);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp((int)(Math.max(48,height)*Math.max(1f,getResources().getConfiguration().fontScale))),1);lp.setMargins(dp(1),dp(1),dp(1),dp(1));line.addView(c,lp);}
-            full(grid,line);}
-    }
-
-    // ---------- 타임라인 만들기 ----------
     private void makeTimeline(){
-        try{if(KeyVault.get(this).isBlank()){dialog().setTitle("본인 Gemini API 키가 필요해요").setMessage("설정에서 Gemini API 키를 저장하면 타임라인을 만들 수 있어요. 키 없이도 직접 기록과 백업은 가능해요.").setNegativeButton("닫기",null).setPositiveButton("설정 열기",(d,w)->{page="";tab=2;render();}).show();return;}}catch(Exception e){error(e);return;}
+        try{if(KeyVault.get(this).isBlank()){dialog().setTitle("본인 Gemini API 키가 필요해요").setMessage("설정에서 Gemini API 키를 저장하면 타임라인을 만들 수 있어요. 키 없이도 직접 기록과 백업은 가능해요.").setNegativeButton("닫기",null).setPositiveButton("설정 열기",(d,w)->{page="";section="settings";landing="";render();}).show();return;}}catch(Exception e){error(e);return;}
         LocalDate selectedDay=day;long[] w=window(selectedDay);
         job("오늘 모인 자료를 살펴보고 있어요",()->new Object[]{Daybook.photos(this,w[0],w[1]),Daybook.sources(this,store,selectedDay)},
             v->{Object[] r=(Object[])v;@SuppressWarnings("unchecked") List<Photo> ph=(List<Photo>)r[0];confirmTimeline(selectedDay,ph,(Daybook.Sources)r[1]);});
@@ -749,7 +727,7 @@ public final class MainActivity extends Activity {
 
     // ---------- 타임라인 ----------
     private void timelinePage() throws Exception {
-        LinearLayout header=row();header.addView(tappable(text("‹",30,INK),"뒤로",()->{page="";render();}),new LinearLayout.LayoutParams(dp(48),-2));
+        LinearLayout header=row();header.addView(tappable(text("‹",30,INK),"뒤로",back::onBackInvoked),new LinearLayout.LayoutParams(dp(48),-2));
         header.addView(heading(day.format(TITLE),20),new LinearLayout.LayoutParams(0,-2,1));header.addView(tappable(text("＋",26,INK),"장면 추가",()->edit(null)));full(body,header);gap(body,14);
         TextView mood=text("오늘의 마음 · "+store.mood(day.toString())+"  ›",14,INK);mood.setPadding(dp(16),dp(12),dp(16),dp(12));mood.setBackground(outline(CARD,LINE,16));full(body,tappable(mood,"오늘의 마음 고르기",this::chooseMood));gap(body,18);
         List<Entry> items=timelineOf(day);
@@ -775,7 +753,7 @@ public final class MainActivity extends Activity {
         if(heard>0){gap(c,8);TextView listen=text("🎙 이 시간의 녹음 "+heard+"개 듣기",13,ACCENT);listen.setPadding(0,dp(4),0,dp(4));c.addView(tappable(listen,"이 시간의 녹음 듣기",()->{page="recordings";render();}));}
         tappable(c,e.title,()->edit(e));
     }
-    private void chooseMood(){String[] moods={"평온해요","기뻐요","뿌듯해요","보통이에요","지쳤어요","속상해요","불안해요"};dialog().setTitle("오늘은 어떤 마음이었나요?").setItems(moods,(d,w)->{try{store.mood(day.toString(),moods[w]);render();}catch(Exception e){error(e);}}).show();}
+    private void chooseMood(){String[] moods=HaruPlugin.MOODS;dialog().setTitle("오늘은 어떤 마음이었나요?").setItems(moods,(d,w)->{try{store.mood(day.toString(),moods[w]);render();}catch(Exception e){error(e);}}).show();}
 
     // ---------- 지난 기록 / 캘린더 ----------
     private TreeMap<String,List<Entry>> recordedDays() throws Exception{
@@ -784,7 +762,7 @@ public final class MainActivity extends Activity {
     }
     private String coverPhoto(List<Entry> items){for(Entry e:items)if(e.hasImage())return e.photo;return "";}
     private void historyPage() throws Exception {
-        LinearLayout header=row();header.addView(tappable(text("‹",30,INK),"뒤로",()->{page="";render();}),new LinearLayout.LayoutParams(dp(48),-2));header.addView(heading("지난 기록",22));full(body,header);gap(body,6);
+        LinearLayout header=row();header.addView(tappable(text("‹",30,INK),"뒤로",back::onBackInvoked),new LinearLayout.LayoutParams(dp(48),-2));header.addView(heading("지난 기록",22));full(body,header);gap(body,6);
         body.addView(text("기록해 둔 하루를 다시 만나보세요.",14,MUTED));gap(body,18);
         TreeMap<String,List<Entry>> days=recordedDays();if(days.isEmpty()){TextView empty=text("아직 저장된 기록이 없어요.\n타임라인을 만들어 하루를 기록해보세요.",15,MUTED);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(40),0,0);full(body,empty);return;}
         for(String key:days.descendingKeySet()){List<Entry> items=days.get(key);items.sort(Comparator.comparingLong(x->x.time));LocalDate d=LocalDate.parse(key);
@@ -794,21 +772,6 @@ public final class MainActivity extends Activity {
             TextView t=text(items.size()+"개의 장면 · "+titles,13,MUTED);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(t);r.addView(words,new LinearLayout.LayoutParams(0,-2,1));
             tappable(c,d.format(TITLE),()->{day=d;page="timeline";render();});}
     }
-    private void calendarTab() throws Exception {
-        LinearLayout header=row();header.addView(tappable(text("‹",26,INK),"이전 달",()->{month=month.minusMonths(1);render();}),new LinearLayout.LayoutParams(dp(48),-2));
-        TextView title=heading(month.getYear()+"년 "+month.getMonthValue()+"월  ⌄",20);title.setGravity(Gravity.CENTER);header.addView(tappable(title,month.getYear()+"년 "+month.getMonthValue()+"월, 눌러서 연·월 선택",()->new DatePickerDialog(this,JournalPalette.nativeTheme(options().getString("colorMood","forest"),dark),(v,y,m,d)->{month=YearMonth.of(y,m+1);render();},month.getYear(),month.getMonthValue()-1,1).show()),new LinearLayout.LayoutParams(0,-2,1));
-        TextView next=text("›",26,INK);next.setGravity(Gravity.END);header.addView(tappable(next,"다음 달",()->{month=month.plusMonths(1);render();}),new LinearLayout.LayoutParams(dp(48),-2));full(body,header);gap(body,14);
-        TreeMap<String,List<Entry>> days=recordedDays();int[] count={0};
-        monthGrid(body,month,92,(d,cell)->{List<Entry> items=days.get(d.toString());boolean today=d.equals(LocalDate.now());
-            if(today)cell.setBackground(outline(0,ACCENT,12));else if(items!=null)cell.setBackground(shape(CARD,12));
-            TextView n=text(""+d.getDayOfMonth(),13,today?ACCENT:INK);n.setGravity(Gravity.CENTER);cell.addView(n);
-            if(items!=null){count[0]++;String cover=coverPhoto(items);if(!cover.isEmpty()){ImageView img=tile(8);fileThumb(img,cover);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,0,1);lp.topMargin=dp(4);cell.addView(img,lp);}
-                else{items.sort(Comparator.comparingLong(x->x.time));TextView t=text(items.get(0).title,10,MUTED);t.setMaxLines(3);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(4),0,0);cell.addView(t);}}
-            cell.setContentDescription(d.format(TITLE)+(today?", 오늘":"")+(items==null?", 기록 없음":", 장면 "+items.size()+"개"));
-            cell.setOnClickListener(v->{day=d;if(items!=null)page="timeline";else tab=0;render();});});
-        gap(body,14);TextView summary=text(count[0]==0?"이 달에는 아직 기록이 없어요.":"이 달에 "+count[0]+"일을 기록했어요.",13,MUTED);summary.setGravity(Gravity.CENTER);full(body,summary);gap(body,10);reviews();
-    }
-
     // ---------- 편집 ----------
     private EditText input(String hint,String value,boolean multiline){EditText e=new EditText(this);e.setText(value);e.setHint(hint);e.setContentDescription(hint);e.setTextSize(15);e.setTextColor(INK);e.setHintTextColor(MUTED);StateListDrawable fieldBackground=new StateListDrawable();fieldBackground.addState(new int[]{android.R.attr.state_focused},outline(CARD2,ACCENT,14));fieldBackground.addState(new int[]{},outline(CARD2,LINE,14));e.setBackground(fieldBackground);e.setMinHeight(dp(52));e.setIncludeFontPadding(false);e.setPadding(dp(16),dp(14),dp(16),dp(14));e.setGravity(Gravity.TOP|Gravity.START);e.setLineSpacing(0,1.2f);e.setInputType(InputType.TYPE_CLASS_TEXT|(multiline?InputType.TYPE_TEXT_FLAG_MULTI_LINE:InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));if(multiline){e.setMinLines(3);e.setMaxLines(8);}return e;}
     private LinearLayout form(){LinearLayout p=col();p.setPadding(dp(24),dp(16),dp(24),dp(16));return p;}
@@ -819,7 +782,7 @@ public final class MainActivity extends Activity {
             final Entry e=existing==null?new Entry(day.toString(),day.atTime(day.equals(LocalDate.now())?LocalTime.now().withSecond(0).withNano(0):LocalTime.NOON).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),"메모","",false):Entry.parse(existing.json());
             LinearLayout p=form();EditText title=input("어떤 순간이었나요?",e.title,false),sub=input("장소 · 함께한 사람 (선택)",e.sub,false),memo=input("기억하고 싶은 이야기",e.memo,true),question=input("나에게 남기는 질문 (선택)",e.question,true);
             final LocalTime[] time={Instant.ofEpochMilli(e.time).atZone(ZoneId.systemDefault()).toLocalTime()};Button clock=button(getString(R.string.change_time,time[0].format(CLOCK)),false,()->{});
-            clock.setOnClickListener(v->new TimePickerDialog(this,JournalPalette.nativeTheme(options().getString("colorMood","forest"),dark),(pick,h,m)->{time[0]=LocalTime.of(h,m);clock.setText(getString(R.string.change_time,time[0].format(CLOCK)));},time[0].getHour(),time[0].getMinute(),true).show());
+            clock.setOnClickListener(v->new TimePickerDialog(this,R.style.JournalDialog,(pick,h,m)->{time[0]=LocalTime.of(h,m);clock.setText(getString(R.string.change_time,time[0].format(CLOCK)));},time[0].getHour(),time[0].getMinute(),true).show());
             full(p,clock);full(p,title);full(p,sub);full(p,memo);full(p,question);if(existing!=null&&existing.kind.equals("AI"))p.addView(text("AI가 만든 장면이에요. 실제 하루에 맞게 고쳐 주세요.",12,MUTED));
             AlertDialog d=dialog().setTitle(incoming?e.day+" · 기록 확인":existing==null?"순간 남기기":"장면 다듬기").setView(scroll(p)).setNegativeButton("취소",null).setPositiveButton("저장",null).setNeutralButton(existing==null||incoming?null:"삭제",null).create();
             d.setOnShowListener(x->{d.getButton(-1).setOnClickListener(v->{try{
@@ -827,7 +790,7 @@ public final class MainActivity extends Activity {
                     LocalDate base=Instant.ofEpochMilli(e.time).atZone(ZoneId.systemDefault()).toLocalDate();long at=base.atTime(time[0]).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();long duration=e.end-e.time;e.time=at;e.end=at+duration;
                     e.title=title.getText().toString().trim();e.sub=sub.getText().toString().trim();e.memo=memo.getText().toString().trim();e.question=question.getText().toString().trim();
                     if(e.kind.equals("AI"))e.kind="메모";
-                    store.save(e);if(incoming){day=LocalDate.parse(e.day);tab=0;homeTab=0;}d.dismiss();page="timeline";render();}catch(Exception ex){error(ex);}});
+                    store.save(e);if(incoming){day=LocalDate.parse(e.day);}d.dismiss();page="timeline";render();}catch(Exception ex){error(ex);}});
                 if(existing!=null&&!incoming)d.getButton(-3).setOnClickListener(v->dialog().setTitle("이 장면을 삭제할까요?").setMessage("폰의 원본 사진과 다른 기록은 그대로 남아요.").setNegativeButton("취소",null).setPositiveButton("삭제",(a,b)->{try{store.remove(e.id);Backup.removePhotoIfUnused(this,store,e.photo);d.dismiss();render();}catch(Exception ex){error(ex);}}).show());});d.show();
         }catch(Exception e){error(e);}
     }
@@ -835,7 +798,7 @@ public final class MainActivity extends Activity {
     // ---------- 작업 ----------
     private interface Work {Object run() throws Exception;}private interface Done{void accept(Object value) throws Exception;}
     private void job(String message,Work work,Done done){
-        if(busy)return;busy=true;ProgressDialog progress=new ProgressDialog(this,JournalPalette.nativeTheme(options().getString("colorMood","forest"),dark));progress.setMessage(message);progress.setCancelable(false);progress.show();
+        if(busy)return;busy=true;ProgressDialog progress=new ProgressDialog(this,R.style.JournalDialog);progress.setMessage(message);progress.setCancelable(false);progress.show();
         worker.execute(()->{try{Object result=work.run();runOnUiThread(()->{busy=false;if(isDestroyed())return;progress.dismiss();try{done.accept(result);}catch(Exception e){error(e);}});}catch(Exception e){runOnUiThread(()->{busy=false;if(isDestroyed())return;progress.dismiss();error(e);});}});
     }
     private void importLegacy(){
@@ -878,13 +841,12 @@ public final class MainActivity extends Activity {
             ticker.postDelayed(this,3000);}},3000);
     }
     private void usagePage() throws Exception {
-        full(body,tappable(text("‹ 뒤로",18,INK),"뒤로",()->{page="";render();}));gap(body,12);full(body,heading("AI 사용량",22));gap(body,12);
+        full(body,tappable(text("‹ 뒤로",18,INK),"뒤로",back::onBackInvoked));gap(body,12);full(body,heading("AI 사용량",22));gap(body,12);
         TextView value=text(AiUsage.report(this,true),15,INK);full(body,value);refreshUsage(value,true);
         gap(body,20);
         full(body,text("작업 응답을 받으면 자동으로 갱신돼요. 토큰은 AI가 읽고 쓰는 분량이에요. AI 생각은 답을 준비하는 데 쓴 분량이고 출력 요금에 포함돼요.\n\n2026-10-26 Google 표준 유료 요금표 · 환산 기준 1달러 = 1,400원 고정. 무료 이용·할인·세금·환율에 따라 실제 청구액과 달라요. 다른 모델은 토큰만 표시해요.\n\n이 업데이트 이후 이 폰의 요청만 집계해요. 재시도와 결과를 저장하지 않은 요청도 포함해요. 통신 실패로 사용량을 받지 못한 요청은 확인 불가로 남겨요. 사용량 내역은 백업에 포함되지 않아요.",13,MUTED));gap(body,16);
     }
     private void settings() throws Exception {
-        TextView title=heading("설정",20);title.setGravity(Gravity.CENTER);full(body,title);gap(body,18);
         boolean hasKey=!KeyVault.get(this).isBlank();
         LinearLayout ai=card(body);LinearLayout r=row();r.addView(text("✦",30,ACCENT),new LinearLayout.LayoutParams(dp(48),-2));LinearLayout words=col();words.addView(heading("나의 Gemini",17));words.addView(text(hasKey?options().getString("model",Gemini.DEFAULT_MODEL)+" · 본인 키로 동작":"키를 넣으면 타임라인을 만들 수 있어요",13,MUTED));r.addView(words,new LinearLayout.LayoutParams(0,-2,1));full(ai,r);
         gap(ai,12);full(ai,button(hasKey?"API 키 등록됨 · 변경하기":"Gemini API 키 입력",!hasKey,this::apiSettings));
@@ -896,10 +858,7 @@ public final class MainActivity extends Activity {
         section("데이터 소스");LinearLayout src=group();
         settingRow(src,"📷","사진",photosAllowed()?"허용됨":"허용 안 됨",photosAllowed(),()->{if(photosAllowed())openAppSettings();else askPhotos();});
         settingRow(src,"📍","위치",LocationRecorder.active?"기록 중":locationAllowed()?"꺼짐":"허용 안 됨",LocationRecorder.active,this::locationAction);
-        section("앱 설정");LinearLayout app=group();String theme=options().getString("theme","dark");String[] themes={"light","dark","system"},themeNames={"라이트","다크","시스템 설정과 같이"};int appearanceIndex=Math.max(0,Arrays.asList(themes).indexOf(theme));
-        settingRow(app,"◐","테마",themeNames[appearanceIndex],false,()->dialog().setTitle("테마").setSingleChoiceItems(themeNames,appearanceIndex,(d,w)->{options().edit().putString("theme",themes[w]).apply();d.dismiss();render();}).show());
-        String mood=options().getString("colorMood","forest");
-        settingRow(app,"◐","색감",JournalPalette.NAMES[JournalPalette.index(mood)],false,this::colorMoodSheet);
+        section("기록 설정");LinearLayout app=group();
         settingRow(app,"◷","기록 범위",windowLabel(windowHour()),false,()->chooseWindow(this::render));
         boolean names=options().getBoolean("placeNames",true);settingRow(app,"📍","장소 이름 찾기",names?"켜짐":"꺼짐",names,()->{options().edit().putBoolean("placeNames",!names).apply();render();});
         settingRow(app,"✎","AI 지시문 보기",null,false,()->dialog().setTitle("직접 작성한 AI 지시문").setMessage("[하루 타임라인]\n"+Gemini.PROMPT+"\n[녹음 받아쓰기]\n"+Gemini.LISTEN+"\n[돌아보기]\n"+Gemini.REVIEW).setPositiveButton("닫기",null).show());
@@ -933,15 +892,6 @@ public final class MainActivity extends Activity {
         settingRow(backup,"⇩","백업에서 불러오기",null,false,()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE),21));
         section("정보");LinearLayout about=group();String installed="";try{installed=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}final String version=installed;
         settingRow(about,"ⓘ","버전 정보","v"+version,false,()->dialog().setTitle("정리노트 v"+version).setMessage("일정과 노트는 정리노트 계정으로 동기화해요. 하루 기록과 사진은 이 폰에 보관해요. 업무노트에 저장한 글은 계정에 동기화되고 공개한 글은 연결된 AI가 읽을 수 있어요.\n\n앱을 삭제하면 기록도 삭제돼요. 중요한 기록은 먼저 백업해 주세요.").setPositiveButton("닫기",null).show());
-    }
-    private void colorMoodSheet(){
-        LinearLayout choices=form();AlertDialog d=dialog().setTitle("하루를 담는 색감").setView(scroll(choices)).setNegativeButton("닫기",null).create();
-        for(int i=0;i<JournalPalette.IDS.length;i++){
-            String id=JournalPalette.IDS[i];JournalPalette colors=JournalPalette.of(id,dark);boolean selected=id.equals(options().getString("colorMood","forest"));
-            Button choice=button(JournalPalette.NAMES[i]+(selected?" · 선택됨":""),false,()->{options().edit().putString("colorMood",id).apply();d.dismiss();render();});
-            choice.setBackground(new RippleDrawable(ColorStateList.valueOf(colors.accent()&0x00ffffff|0x22000000),outline(colors.surface(),selected?colors.accent():colors.border(),16),null));choice.setTextColor(colors.ink());
-            choice.setCompoundDrawablesRelative(new JournalIcon("◐",colors.accent(),dp(24)),null,null,null);choice.setCompoundDrawablePadding(dp(12));full(choices,choice);
-        }d.show();
     }
     private void pickInt(String title,String key,int[] values,String[] names,int fallback){int now=options().getInt(key,fallback),current=0;for(int i=0;i<values.length;i++)if(values[i]==now)current=i;
         dialog().setTitle(title).setSingleChoiceItems(names,current,(d,w)->{options().edit().putInt(key,values[w]).apply();d.dismiss();render();}).show();}

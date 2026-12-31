@@ -1,3 +1,4 @@
+import {dayItems} from './haru.mjs'
 import {today,shift} from './backend/model.mjs'
 import {mode,api,scope} from './data.mjs'
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -39,8 +40,8 @@ export function view(state,u){
  const area=['all','work','life'].map((a,i)=>btn('area',['전체','업무','일상'][i],a,a===u.area?'selected':'')).join('')
  const step=btn('prev',icon('prev'),'','','이전')+btn('now','오늘')+btn('next',icon('next'),'','','다음')
  const areas='<div class="seg" role="group" aria-label="분류">'+area+'</div>'
- const haru=globalThis.Capacitor?.isPluginAvailable?.('Haru')?btn('haru','하루','','soft'):''
- const tools='<div class="actions">'+haru+(u.tab==='today'&&day!==today()?btn('now','오늘로','','soft'):'')+btn('search',icon('search')+'<span>검색</span>','','search','전체 검색')+btn('account',scope()==='practice'?mode():icon('settings'),'','mobile',mode()+' · 설정')+'</div>'
+ const native=globalThis.Capacitor?.isPluginAvailable?.('Haru')
+ const tools='<div class="actions">'+((u.tab==='today'||u.tab==='timeline')&&day!==today()?btn('now','오늘로','','soft'):'')+btn('search',icon('search')+'<span>검색</span>','','search','전체 검색')+btn('account',scope()==='practice'?mode():icon('settings'),'','mobile',mode()+' · 설정')+'</div>'
  const top=(title,controls='',cls='')=>'<header class="top '+cls+'">'+title+controls+tools+'</header>'
  const next=list.find(x=>!x.done)
  const blank=t=>'<div class="blank">'+t+'</div>'
@@ -84,6 +85,7 @@ export function view(state,u){
  const rail=`<aside><section class="loose"><h2>날짜 없는 일</h2>
  ${rows(loose,'모두 날짜가 있어요')}</section>
  <section><div class="line"><h2><label for="memo">${isToday?'오늘 기록':'하루 기록'}</label></h2>${memo?.private?'<small>비공개</small>':''}<small id="saved"></small>${memo?btn('edit','설정',memo.id,'','기록 설정')+btn('newRecord',icon('plus'),'','','기록 추가'):''}</div>
+ <div id="dayShortcuts"></div>
  <textarea id="memo" data-record="${memo?.id||''}" data-day="${day}" maxlength="60000" placeholder="떠오른 생각이나 있었던 일">${esc(memo?.body)}</textarea>
  ${relatedNotes.map(n=>btn('openNote',icon('timeline')+esc(n.title),n.id,'related')).join('')}${ofDay.filter(r=>r!==memo).map(record).join('')}
  </section></aside>`
@@ -123,9 +125,48 @@ export function view(state,u){
   .sort((a,b)=>b.date.localeCompare(a.date)||b.updated.localeCompare(a.updated)).map(x=>'<div class="stream"><small>'+esc(x.date)+'</small><div>'+(x.type==='record'?record(x):x.type==='note'?noteLink(x):rows([x]))+'</div></div>').join('')
  const overdue=slots.filter(s=>!s.done&&s.date<day)
  const due=tasks.filter(t=>t.status!=='done'&&t.due&&t.due<=day&&!list.some(s=>s.task===t.id))
- const content=u.tab==='today'?heading+'<div class="split"><div>'+focus()+daily(areas)+(due.length?'<section class="more"><h2>마감 확인</h2>'+rows(due)+'</section>':'')+(overdue.length?'<section class="more"><h2>이전 미완료</h2>'+rows(overdue)+'</section>':'')+'</div>'+rail+'</div>':u.tab==='calendar'?calendar():u.tab==='project'?project():top('<h1>기록</h1>',areas+btn('newRecord',icon('plus')+'기록','','primary'))+'<div class="card">'+(stream()||blank('아직 기록이 없어요'))+'</div>'
+ const archive=()=>top('<h1>기록</h1>',areas+btn('newRecord',icon('plus')+'기록','','primary'))+'<div class="card">'+(stream()||blank('아직 기록이 없어요'))+'</div>'
+ const switcher='<div class="seg journal-switch">'+btn('dayMode','하루','day',!u.archive?'selected':'')+btn('dayMode','전체 기록','archive',u.archive?'selected':'')+'</div>'
+ const journal=()=>u.archive?switcher+archive():heading+switcher+'<div id="dayFeed">'+dayPanel(state.rows,u,null,native)+'</div>'
+ const content=u.tab==='today'?heading+'<div class="split"><div>'+focus()+daily(areas)+(due.length?'<section class="more"><h2>마감 확인</h2>'+rows(due)+'</section>':'')+(overdue.length?'<section class="more"><h2>이전 미완료</h2>'+rows(overdue)+'</section>':'')+'</div>'+rail+'</div>':u.tab==='calendar'?calendar():u.tab==='project'?project():journal()
  return `<nav aria-label="주 메뉴"><div class="logo">정리노트</div><div class="links">${nav}</div>
  <div class="sideprojects"><div class="line"><small>프로젝트</small>${btn('newProject',icon('plus'),'','','새 프로젝트')}</div>${projects.map(p=>btn('project',dot(p)+esc(p.title),p.id,u.tab==='project'&&u.project===p.id?'active':'')).join('')}</div>
  <footer>${btn('history',icon('history')+'변경 이력')}${btn('account',icon('settings')+mode()+' · 설정')}</footer></nav>
  <main class="${u.tab}"><article>${content}</article></main>`
+}
+
+const dayTool=(id,label,active=false)=>btn('haru',label,id,active?'capturing':'')
+export function shortcuts(feed){
+  return '<div class="journal-quick">'+btn('showDay','시간순 보기 '+icon('next'))+
+    (feed?.day?btn('mood',esc(feed.mood||'마음 남기기'))+dayTool('audio',feed.recording?'녹음 중':'녹음',feed.recording):'')+'</div>'
+}
+
+export function dayPanel(rows,u,feed,native){
+  const items=dayItems(rows,u.day,feed)
+  const available=native&&feed?.day===u.day
+  const tools=available?'<div class="journal-tools">'+
+    dayTool('audio',feed.recording?'녹음 중':'녹음',feed.recording)+
+    dayTool('photos','사진')+dayTool('video',feed.video?'촬영 중':'영상',feed.video)+
+    dayTool('places',feed.location?'위치 기록 중':'위치',feed.location)+'</div>':''
+  const mood=available?btn('mood',esc(feed.mood||'마음 남기기'),'','mood'):''
+  const actions=native&&!feed?.login?dayTool('settings',icon('settings')+' 설정'):''
+  const status=feed?.login?btn('account','로그인하고 기기 기록 연결','','soft'):feed?.locked?dayTool('device','기기 기록 잠금 해제'):
+    feed?.error?btn('retryFeed','기기 기록 다시 불러오기'):
+    native&&!feed?'<small role="status">기기 기록 불러오는 중…</small>':''
+  const tasks=available&&feed.tasks?.length?'<div class="suggestions"><strong>녹음에서 찾은 할 일</strong>'+
+    feed.tasks.map((task,i)=>btn('dayTask',icon('plus')+esc(task),i)).join('')+'</div>':''
+  const timeline=items.map(item=>{
+    const label=(item.local?'기기 · ':'')+item.kind+(item.private?' · 비공개':'')
+    const time=(item.nextDay?'익일 ':'')+(item.time||'—')
+    return btn(item.action,'<time>'+esc(time)+'</time><span><small>'+esc(label)+'</small><strong>'+
+      esc(item.title)+'</strong>'+(item.memo?'<small class="day-detail">'+esc(item.memo)+'</small>':'')+'</span>'+icon('next'),item.id,'day-event')
+  }).join('')
+  const bottom=native&&!feed?.login?'<div class="journal-more">'+dayTool('timeline','장면 · AI 정리')+
+    dayTool('reviews','돌아보기')+dayTool('history','지난 장면')+dayTool('search','기기 검색')+'</div>':''
+  const share=available&&(feed.events.length||feed.mood)?btn('publishDay','기기 기록 검토 후 저장','','primary'):''
+  const compose=native?'<section class="card day-compose"><div class="line"><h2>하루 기록</h2>'+mood+actions+'</div>'+
+    tools+status+tasks+'</section>':''
+  return compose+'<section class="card day-list"><div class="line"><h2>시간순</h2>'+
+    btn('newRecord',icon('plus')+'기록','','soft')+'</div>'+
+    (timeline||'<div class="blank">이날의 첫 기록을 남겨 보세요.</div>')+share+'</section>'+bottom
 }

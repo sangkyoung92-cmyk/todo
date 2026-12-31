@@ -1,50 +1,17 @@
 <resources>
     <style name="JournalTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:fontFamily">sans</item><item name="android:colorAccent">#34675C</item>
+        <item name="android:fontFamily">sans</item><item name="android:colorAccent">#1D2536</item>
         <item name="android:windowLightStatusBar">true</item><item name="android:windowLightNavigationBar">true</item>
-        <item name="android:windowActionModeOverlay">true</item><item name="android:windowBackground">#F7F6F1</item>
+        <item name="android:windowActionModeOverlay">true</item><item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
         <item name="android:windowSoftInputMode">adjustResize</item>
     </style>
-    <style name="JournalForestLight" parent="android:style/Theme.Material.Light.Dialog.Alert">
-        <item name="android:colorAccent">#416853</item>
-        <item name="android:colorBackground">#FDFDF8</item>
-        <item name="android:textColorPrimary">#28342E</item>
-        <item name="android:textColorSecondary">#59675E</item>
-        <item name="android:fontFamily">sans</item>
-    </style>
-    <style name="JournalForestDark" parent="android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#AED0AE</item>
-        <item name="android:colorBackground">#222A25</item>
-        <item name="android:textColorPrimary">#EDF0E8</item>
-        <item name="android:textColorSecondary">#ACB8AD</item>
-        <item name="android:fontFamily">sans</item>
-    </style>
-    <style name="JournalPaperLight" parent="android:style/Theme.Material.Light.Dialog.Alert">
-        <item name="android:colorAccent">#795B3F</item>
-        <item name="android:colorBackground">#FFFCF6</item>
-        <item name="android:textColorPrimary">#40352B</item>
-        <item name="android:textColorSecondary">#716252</item>
-        <item name="android:fontFamily">sans</item>
-    </style>
-    <style name="JournalPaperDark" parent="android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#DBC09B</item>
-        <item name="android:colorBackground">#2C2520</item>
-        <item name="android:textColorPrimary">#F5EDE2</item>
-        <item name="android:textColorSecondary">#C0B2A4</item>
-        <item name="android:fontFamily">sans</item>
-    </style>
-    <style name="JournalLavenderLight" parent="android:style/Theme.Material.Light.Dialog.Alert">
-        <item name="android:colorAccent">#735B87</item>
-        <item name="android:colorBackground">#FFFBFF</item>
-        <item name="android:textColorPrimary">#3E3449</item>
-        <item name="android:textColorSecondary">#70627B</item>
-        <item name="android:fontFamily">sans</item>
-    </style>
-    <style name="JournalLavenderDark" parent="android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#CBB9DC</item>
-        <item name="android:colorBackground">#2A2632</item>
-        <item name="android:textColorPrimary">#F1EBF6</item>
-        <item name="android:textColorSecondary">#BCB1C8</item>
+    <style name="JournalDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#1D2536</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:textColorPrimary">#181B24</item>
+        <item name="android:textColorSecondary">#5D616D</item>
         <item name="android:fontFamily">sans</item>
     </style>
 </resources>

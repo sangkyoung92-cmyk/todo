@@ -46,12 +46,35 @@ public final class HaruPlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod public void feed(PluginCall call) {
+        if(!authorized(call))return;
+        try{
+            LocalDate day=LocalDate.parse(call.getString("day"));
+            Context context=getContext().getApplicationContext();
+            String mood=call.getString("mood");
+            if(mood!=null){
+                if(JournalSession.prefs(context,"options").getBoolean("lock",false)
+                    || !Arrays.asList(MOODS).contains(mood)){
+                    call.reject("하루 기록 잠금과 마음을 확인해 주세요.");
+                    return;
+                }
+                try(Store store=new Store(context)){store.mood(day.toString(),mood);}
+            }
+            JSObject result=DayFeed.read(context,day);
+            result.put("moods",new JSONArray(Arrays.asList(MOODS)));
+            if(authorized(call))call.resolve(result);
+        }catch(Exception e){call.reject("기기 기록을 불러오지 못했어요.",e);}
+    }
+
+    static final String[] MOODS={"평온해요","기뻐요","뿌듯해요","보통이에요","지쳤어요","속상해요","불안해요"};
+
     @PluginMethod public void open(PluginCall call) {
         if(!authorized(call)) return;
         try {
             LocalDate day=LocalDate.parse(call.getString("day"));
             saveSchedule(call);
             Intent intent=new Intent(getActivity(),MainActivity.class)
+                .putExtra("section",call.getString("section","device"))
                 .putExtra("uid",call.getString("uid")).putExtra("day",day.toString());
             startActivityForResult(call,intent,"draft");
         } catch(Exception e) {

@@ -120,3 +120,27 @@ form details{display:grid;gap:12px}form summary,#ai summary{cursor:pointer;paddi
  #toast:not(:empty){bottom:calc(var(--bar) + 84px + env(safe-area-inset-bottom));width:calc(100vw - 32px)}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.journal-switch{margin:0 0 16px}
+.journal-switch button{flex:1;min-height:42px}
+.day-compose,.day-list{margin-bottom:16px}
+.day-compose .line{flex-wrap:wrap;gap:4px}
+.day-compose .line button,.journal-more button,.journal-quick button{font-size:14px;padding:6px 9px}
+.mood{background:#f6efe2;color:#614a21;font-weight:600}
+.journal-tools,.moods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
+.moods{grid-template-columns:repeat(2,minmax(0,1fr))}
+.journal-tools button{background:var(--ground);font-size:14px;font-weight:600;padding:8px 4px;word-break:keep-all}
+button.capturing{color:var(--wine);background:#fae9eb}
+.journal-quick,.journal-more{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.journal-quick button:first-child{padding-left:0;font-weight:600}
+.suggestions{margin-top:15px;border-top:1px solid var(--line);padding-top:12px}
+.suggestions button{width:100%;justify-content:flex-start;font-size:14px}
+.day-event{width:100%;display:grid;grid-template-columns:52px minmax(0,1fr) 20px;gap:14px;padding:0;text-align:left}
+.day-event time{font-variant-numeric:tabular-nums;font-size:13px;text-align:right;color:var(--sub)}
+.day-event span{position:relative;border-left:1px solid var(--line);padding:13px 0 13px 18px}
+.day-event span:before{content:"";position:absolute;left:-5px;top:calc(50% - 5px);width:9px;height:9px;border-radius:50%;background:var(--navy);box-shadow:0 0 0 4px white}
+.day-event strong,.day-detail{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:pre-line;overflow-wrap:anywhere}
+.day-event svg{color:var(--sub)}
+.day-list .line{margin-bottom:12px}
+.day-list>.primary{width:100%;margin-top:18px}
+.journal-more{justify-content:center;gap:4px}

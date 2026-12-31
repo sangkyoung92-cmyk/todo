@@ -1,6 +1,7 @@
 import {today,shift} from './backend/model.mjs'
 import {resume,read,save,api,scope,connect,leave,newer} from './data.mjs'
-import {esc,btn,icon,view} from './views.mjs'
+import {dayText,haruDraft,scheduleRows} from './haru.mjs'
+import {esc,btn,icon,view,shortcuts,dayPanel} from './views.mjs'
 import {frame,editor,command} from './forms.mjs'
 import {parseQuick} from './quick.mjs'
 const $=id=>document.getElementById(id)
@@ -18,14 +19,40 @@ function say(msg,undo){
  if(undo)el.insertAdjacentHTML('beforeend',btn('undo','되돌리기',undo))
  notice=setTimeout(()=>el.textContent='',undo?6500:3900)
 }
-function draw(){
- if(scope()!=='practice'&&globalThis.Capacitor?.isPluginAvailable?.('Haru')){
-   const uid=scope(), snapshot=state
-   import('./haru.mjs').then(({scheduleRows})=>{
-     if(snapshot===state&&uid===scope())return window.Capacitor.nativePromise('Haru','schedule',{uid,rows:scheduleRows(snapshot.rows)})
-   }).catch(()=>say('하루 일정을 갱신하지 못했어요'))
+let feed,feedRequest=0,scheduled
+const hasHaru=()=>globalThis.Capacitor?.isPluginAvailable?.('Haru')
+const haruCall=(method,fields={})=>window.Capacitor.nativePromise('Haru',method,{uid:scope(),day:u.day,...fields})
+function paintFeed(){
+ if($('dayShortcuts'))$('dayShortcuts').innerHTML=shortcuts(feed)
+ if($('dayFeed'))$('dayFeed').innerHTML=dayPanel(state.rows,u,feed,hasHaru())
+}
+async function loadFeed(mood){
+ const request=++feedRequest,uid=scope(),day=u.day
+ if(!hasHaru()||!($('dayFeed')||$('dayShortcuts')))return
+ if(uid==='practice'){feed={login:true};paintFeed();return}
+ try{
+   const latest=await haruCall('feed',mood?{mood}:{})
+   if(request!==feedRequest||uid!==scope()||day!==u.day||document.hidden)return
+   feed=latest
+ }catch(e){
+   if(request!==feedRequest)return
+   feed={error:true}
+   if(mood)say(e.message)
  }
+ paintFeed()
+}
+function draw(){
+ if(scope()!=='practice'&&hasHaru()&&scheduled!==state){
+   scheduled=state
+   haruCall('schedule',{rows:scheduleRows(state.rows)}).catch(()=>{
+     scheduled=null
+     say('하루 일정을 갱신하지 못했어요')
+   })
+ }
+ feed=null
  $('root').innerHTML=view(state,u)
+ paintFeed()
+ loadFeed()
  selected=''
  const box=field()
  if(box){
@@ -128,20 +155,32 @@ async function act(a,id){
  await flush()
  const r=find(id)
  if(a==='edit')return edit(r.type,id,r)
- if(a==='haru'){
+ if(a==='dayMode'||a==='showDay'){
+   u.tab='timeline'
+   u.archive=id==='archive'
+   draw()
+   window.scrollTo(0,0)
+   return
+ }
+ if(a==='retryFeed')return loadFeed()
+ if(a==='mood'){
+   return show(frame('오늘의 마음','<div class="moods">'+feed.moods.map(m=>btn('pickMood',esc(m),m,m===feed.mood?'primary':'soft')).join('')+'</div>'))
+ }
+ if(a==='pickMood'){close();return loadFeed(id)}
+ if(a==='dayTask')return edit('task','',{title:feed.tasks[id],area:'life'})
+ if(a==='haru'||a==='publishDay'){
    const uid=scope()
    if(uid==='practice')return act('account')
-   const {scheduleRows,haruDraft}=await import('./haru.mjs')
-   const result=await window.Capacitor.nativePromise('Haru','open',{uid,day:u.day,rows:scheduleRows(state.rows)})
-   if(uid!==scope()||!result.type)return
+   const result=a==='publishDay'
+     ?{type:'record',day:u.day,text:dayText(state.rows,u.day,feed)}
+     :await haruCall('open',{section:id,rows:scheduleRows(state.rows)})
+   if(uid!==scope())return
+   if(a==='haru')await loadFeed()
+   if(!result.type)return
    const draft=haruDraft(state.rows,result)
    if(!draft)return
+   if(draft.seed.body?.length>60000)throw Error('기록이 너무 길어요. 장면을 정리한 뒤 다시 시도해 주세요.')
    if(draft.id&&!confirm('이 날짜에 저장한 시간순 기록이 있어요. 새 내용으로 검토할까요? 저장하면 기존 내용을 교체해요.'))return
-   u.day=draft.type==='task'?today():result.day
-   u.tab='today'
-   u.project=null
-   u.note=null
-   draw()
    return edit(draft.type,draft.id,draft.seed)
  }
  if(a==='meeting'){
@@ -197,7 +236,12 @@ async function act(a,id){
    Object.assign(u,{tab:'today',area:'all',project:null,note:null})
  }
  if(a==='refresh')state=await read()
- if(a==='nav') {u.tab=id;if(id==='today')u.day=today()}
+ if(a==='nav'){
+   if(id==='today'&&u.tab!=='timeline')u.day=today()
+   u.tab=id
+   u.archive=false
+   window.scrollTo(0,0)
+ }
  if(a==='area')u.area=id
  if(a==='datePicker'){
    show(frame('날짜로 이동','<form id="jump"><input type="date" required name="day" value="'+u.day+'"><button class="primary">이동</button></form>'))
@@ -279,6 +323,15 @@ async function sync(){
 window.onbeforeunload=e=>{if(dirty||saving||dialog.querySelector('#mic')){e.preventDefault();e.returnValue=true}}
 window.onstorage=()=>safely(sync)
 window.onfocus=()=>safely(sync)
+document.addEventListener('visibilitychange',()=>{
+ if(!hasHaru()||!state)return
+ if(document.hidden){
+   feedRequest++
+   feed=null
+   paintFeed()
+ }else loadFeed()
+})
+setInterval(()=>{if(!document.hidden&&!dialog.open&&$('dayFeed'))loadFeed()},60000)
 setInterval(()=>safely(sync),30000)
 safely(async()=>{
  try{state=api?await resume():await read();draw()}

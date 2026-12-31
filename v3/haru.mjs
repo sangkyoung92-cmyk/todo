@@ -29,3 +29,39 @@ export function haruDraft(rows,result){
   return {type:'record',id:existing?.id||'',seed:{area:existing?.area||'life',date:result.day,
     private:existing?.private||false,body:prefix+result.text}}
 }
+
+export function dayItems(rows,day,feed,area='all'){
+  const visible=rows.filter(r=>area==='all'||r.area===area||r.type==='slot')
+  const items=scheduleRows(visible).filter(e=>e.date===day).map(e=>({
+    time:e.time,title:e.label,id:e.id,action:'edit',kind:'일정'
+  }))
+  for(const r of visible){
+    if(r.date!==day)continue
+    if(r.type==='record'||r.type==='note'){
+      const note=r.type==='note'
+      const created=Date.parse(r.created)
+      items.push({kind:note?'노트':'기록',action:note?'openNote':'edit',id:r.id,
+        title:note?r.title:r.body,private:r.private,
+        time:Number.isFinite(created)&&today(created)===day?kst.format(created):''})
+    }
+  }
+  const targets={'사진':'photos','영상':'video','녹음':'recordings','위치':'places'}
+  if(feed?.day===day){
+    for(const e of feed.events){
+      items.push({...e,action:'haru',id:targets[e.kind]||'timeline',local:true,
+        nextDay:today(e.at)>day})
+    }
+  }
+  return items.sort((a,b)=>Number(!!a.nextDay)-Number(!!b.nextDay)||(a.time||'99').localeCompare(b.time||'99'))
+}
+
+export function dayText(rows,day,feed){
+  const lines=[]
+  if(feed.mood)lines.push('마음 · '+feed.mood)
+  for(const item of dayItems(rows,day,feed)){
+    if(!item.local&&item.kind!=='일정')continue
+    const when=(item.nextDay?'익일 ':'')+(item.time||'시간 미정')
+    lines.push(when+'  '+item.title+(item.memo?'\n'+item.memo:''))
+  }
+  return lines.join('\n\n')
+}

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {scheduleRows,haruDraft} from '../haru.mjs'
+import {dayPanel,view} from '../views.mjs'
+import {dayItems,dayText,scheduleRows,haruDraft} from '../haru.mjs'
 import {apply,empty,visible} from '../backend/model.mjs'
 
 test('완료 시각은 한국 날짜로 정렬하고 일정에 원문과 파일을 넣지 않는다',()=>{
@@ -29,4 +30,25 @@ test('시간순 기록 재저장 시 날짜 메모 보존, 두 AI의 비공개 �
   assert.ok(!JSON.stringify(state.rows).includes('original.jpg'))
   for(const actor of ['GPT','Claude'])assert.deepEqual(visible(state,actor).rows.map(r=>r.body),['수기 메모'])
   assert.equal(haruDraft(state.rows,{}),undefined)
+})
+
+test('기록 탭에서 일정, 휴대폰 기록, 노트를 시간순으로 함께 표시한다',()=>{
+  const day='2027-01-01'
+  const rows=[
+    {type:'task',id:'task',area:'work',title:'제안서'},
+    {type:'slot',id:'slot',date:day,time:'10:00',task:'task'},
+    {type:'note',id:'note',date:day,title:'검토 회의',created:'2027-01-01T02:00:00Z'},
+    {type:'record',date:'2026-12-31',body:'어제 메모'}
+  ]
+  const feed={day,events:[{time:'10:30',kind:'녹음',title:'회의 녹음',at:Date.parse('2027-01-01T01:30:00Z')}]}
+  assert.deepEqual(dayItems(rows,day,feed).map(item=>item.id),['slot','recordings','note'])
+  const u={day,area:'all',tab:'timeline'}
+  const html=dayPanel(rows,u,feed,true)
+  assert.match(html,/회의 녹음/)
+  assert.doesNotMatch(html,/어제 메모/)
+  assert.doesNotMatch(dayText(rows,day,feed),/검토 회의/)
+  assert.doesNotMatch(dayPanel(rows,u,{locked:true},true),/회의 녹음|publishDay/)
+  assert.doesNotMatch(dayPanel(rows,{...u,day:'2027-01-02'},feed,true),/회의 녹음/)
+  assert.match(view(empty(),u),/id="dayFeed"/)
+  assert.match(view(empty(),{...u,archive:true}),/아직 기록이 없어요/)
 })
