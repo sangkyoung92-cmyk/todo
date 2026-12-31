@@ -1,8 +1,17 @@
 import {today,shift,empty,apply} from './backend/model.mjs'
 export const api='' // HTTPS URL including /v3. Never place a server secret here.
 const key='journal.v3.practice.1'
-let user
-export const mode=()=>user?'개인 계정':'연습 공간'
+let user,memory
+function cached(){
+  try{return localStorage.getItem(key)}
+  catch{memory ||= {value:null};return memory.value}
+}
+function persistPractice(state){
+  const raw=JSON.stringify(state)
+  if(memory){memory.value=raw;return}
+  localStorage.setItem(key,raw)
+}
+export const mode=()=>user?'개인 계정':memory?'임시 · 저장 안 됨':'연습 공간'
 export const scope=()=>user?.uid||'practice'
 export async function connect(email,password){
   if(!api.startsWith('https://')) throw Error('서버 연결 주소가 아직 설정되지 않았어요')
@@ -24,10 +33,10 @@ async function remote(c){
 }
 export async function read(){
   if(user)return remote({action:'list'})
-  const raw=localStorage.getItem(key)
+  const raw=cached()
   if(raw)return JSON.parse(raw)
   const s=examples()
-  localStorage.setItem(key,JSON.stringify(s))
+  persistPractice(s)
   return s
 }
 export async function newer(version){
@@ -37,7 +46,7 @@ export async function save(c){
   if(user)return remote(c)
   const mutate=async()=>{
     const next=apply(await read(),c)
-    localStorage.setItem(key,JSON.stringify(next))
+    persistPractice(next)
     return next
   }
   return navigator.locks?navigator.locks.request(key,mutate):mutate()
