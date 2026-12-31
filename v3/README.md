@@ -29,6 +29,14 @@ https://sangkyoung92-cmyk.github.io/todo/v3/ 에서 연습 공간 → 기존 정
 
 ChatGPT 플러그인 → 개인 → 정리노트 3.0에서 연결 상태를 확인한다. 대화에서 @정리노트 3.0을 선택해 오늘 일정을 조회한다. journal_list의 version을 사용해 변경한다. 반복 일정은 dates 배열로 지정한다. done으로 완료 여부를 거르고 completedFrom과 completedTo로 완료 기간을 검색한다. 날짜는 서울 기준이다.
 
+### Claude에서 사용
+
+journalV3의 /mcp 경로는 Claude 커스텀 커넥터 전용이다. 조회, 등록, 수정만 제공하며 삭제는 막는다. 비공개 항목은 보이지 않고 하루 기록은 읽기만 한다. 변경 이력에는 Claude로 남는다. 열쇠(CLAUDE_SECRET)는 이 경로에서만 통한다.
+
+1. Cloud Shell의 v3/backend에서 bash deploy-claude.sh 를 실행한다. Secret Manager에 열쇠를 만들고 기존 설정을 유지한 채 함수를 다시 배포한 뒤 연결을 시험한다.
+2. claude.ai의 커넥터 설정에서 커스텀 커넥터를 추가하고 주소는 함수의 /mcp, 로그인 방식은 API key, 전송 방식은 Authorization: Bearer로 지정한다.
+3. 열쇠가 노출되면 bash deploy-claude.sh --rotate 로 교체하고 커넥터에 새 열쇠를 넣는다.
+
 ## 서버와 배포
 
 서울의 2세대 HTTP 함수 journalV3에 backend 폴더만 Node 22로 배포한다. 실행 계정에는 Firebase 사용자 조회와 Firestore 문서 접근만 허용한다. OWNER_UID는 소유자 UID, WEB_ORIGIN은 Pages 사이트의 origin이다. MCP_SECRET과 SUMMARY_SECRET은 서로 다른 Secret Manager 버전을 연결한다. 서버에서 인증 후 journalsV3/{uid} 아래 items와 changes만 사용한다. 기존 Firestore 규칙은 이 영역의 클라이언트 직접 접근을 허용하지 않는다. 비공개는 GPT 조회와 쓰기를 차단하며 record는 GPT 읽기 전용이다.
@@ -58,7 +66,7 @@ Sites의 소유자 전용 Worker에 site/worker.mjs를 배포한다. capabilitie
 
 운영자 전용. Google Cloud 기본 인증을 이용할 수 있는 신뢰된 PC의 v3/backend에서 npm install 후 실행한다. OWNER_UID에 본인 Firebase UID, ARCHIVE_DIR에 저장소 밖의 비공개 백업 폴더 절대 경로를 지정한다. 비밀키, 로그인 정보, 백업 파일을 커밋하지 않는다.
 
-1. 구버전에서 최종 동기화를 확인하고 양쪽에서 편집을 잠시 멈춘다. node import-legacy.mjs 로 계정별 상태와 노트를 읽고 원본, 기존 3.0 항목, 변환 결과를 로컬 파일에 백업한다. 폴더 접근을 소유자로 제한한다.
+1. 구버전에서 최종 동기화를 확인하고 양쪽에서 편집을 잠시 멈춘다. node import-legacy.mjs 로 계정별 상태와 노트를 읽고 원본, 기존 3.0 항목, 변환 결과를 로컬 파일에 백업한다. 폴더 접근을 소유자로 제한한다. 변환이 중단되어도 backup.json(원본)은 먼저 남고, 확인할 항목은 종류별 건수로 출력하며 해당 ID는 issues.json에 저장한다. node review-legacy.mjs 로 최근 백업의 해당 항목을 확인한다. 연결 없이 복사해도 되는 경고라면 검토한 건수를 ACCEPT_WARNINGS에 지정한다. 건수가 다르면 멈춘다.
 2. 건수, 원문, 완료 시각, 미연결 항목 및 민감한 메모의 공유 범위를 검토한다. 구버전에 비공개 표시가 없는 일반 노트와 일정은 3.0의 GPT에 노출된다. 민감 데이터가 있으면 실행 전에 분류를 정리한다.
 3. 같은 프로젝트와 계정에서 ALLOW_SHARED_IMPORT=yes 를 해당 실행에만 설정하고 node import-legacy.mjs --apply 로 복사한다. ID에 따른 신규 생성만 수행하며 한 번에 180건 단위로 처리한다. 중단 시 동일한 원본으로 다시 실행한다. 기존 사본이 다르면 멈춘다. 6MB 초과, 비정상 연결·날짜, 중복 일정 등은 대조 후 처리한다.
 4. 복사 후 전체 변환 결과 재조회와 원본 변경 검사를 통과해야 완료다. 원본 데이터는 지우지 않는다. 원본 HTML, 이미지, 휴지통, 추가 속성은 원본 및 비공개 백업에서 유지한다. 3.0 편집기에는 일반 텍스트만 복사한다. 기기 전용 녹음 초안 및 첨부 파일은 별도 백업·이관 대상이다. 5천 건 테스트는 변환기 성능만 측정한다.

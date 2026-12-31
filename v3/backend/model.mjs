@@ -18,14 +18,16 @@ function check(ok, msg='입력을 확인해 주세요') {
   if(!ok) throw Error(msg)
 }
 const validDate = d => typeof d==='string' && /^\d{4}-\d\d-\d\d$/.test(d) && shift(d,0)===d
+// 대화형 AI는 비공개 항목을 볼 수 없고 하루 기록은 읽기만 한다.
+export const assistant = actor => actor==='GPT'||actor==='Claude'
 export function visible(state, actor) {
   if(actor==='웹') return state
-  check(actor==='GPT')
+  check(assistant(actor))
   return {version:state.version,rows:state.rows.filter(x=>!x.private)}
 }
 export function apply(state, c, actor='웹', now=new Date().toISOString()) {
   check(c.version===state.version,'변경된 데이터가 있어요. 새로 조회하고 다시 시도해 주세요.')
-  check(['웹','GPT','자동 기록'].includes(actor))
+  check(['웹','GPT','Claude','자동 기록'].includes(actor))
   const rows = new Map(state.rows.map(x=>[x.id,x]))
   const get = (id,type) => {
     const r=rows.get(id)
@@ -58,8 +60,9 @@ export function apply(state, c, actor='웹', now=new Date().toISOString()) {
     const old=c.action==='create'?null:get(c.id)
     const type=old?.type||c.type
     check(types.includes(type))
-    check(actor!=='GPT'||type!=='record','하루 기록은 조회만 가능해요')
+    check(!assistant(actor)||type!=='record','하루 기록은 조회만 가능해요')
     if(c.action==='delete'){
+      check(actor!=='Claude','삭제는 정리노트에서 직접 해 주세요')
       check(!['project','note','task'].includes(type)||![...rows.values()].some(r=>r[type]===old.id),'연결된 항목을 먼저 정리해 주세요')
       put(old.id,null)
       if(type==='slot'&&!old.done){
