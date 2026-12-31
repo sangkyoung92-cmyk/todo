@@ -29,7 +29,7 @@ console.log('Prepared shared modules for the Android companion app.');
 
 const journal=resolve(wwwDir,'v3')
 mkdirSync(resolve(journal,'backend'),{recursive:true})
-for(const file of ['index.html','style.css','journal.svg','manifest.webmanifest','app.mjs','data.mjs','forms.mjs','quick.mjs','views.mjs','meetings.mjs','backend/model.mjs']){
+for(const file of ['index.html','style.css','journal.svg','manifest.webmanifest','app.mjs','data.mjs','forms.mjs','quick.mjs','views.mjs','meetings.mjs','haru.mjs','backend/model.mjs']){
   const raw=readFileSync(resolve(repoRoot,'v3',file),'utf8')
   writeFileSync(resolve(journal,file.replace(/\.mjs$/,'.js')),raw.replaceAll('.mjs','.js'))
 }

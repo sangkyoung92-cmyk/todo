@@ -2,7 +2,8 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 const readFile=name=>readFileSync(new URL(name,import.meta.url),'utf8')
 const script=['backend/model.mjs','data.mjs','views.mjs','forms.mjs','quick.mjs','app.mjs'].map(file=>readFile(file)
-  .replace(/ if\(a==='meeting'\)[\s\S]*?(?= if\(a==='newProject'\))/,'')
+  .replace(/ if\(scope\(\)!=='practice'&&globalThis\.Capacitor[\s\S]*?\n }/,'')
+  .replace(/ if\(a==='haru'\)[\s\S]*?(?= if\(a==='newProject'\))/,'')
   .replace(/^import .*$/gm,'').replace(/^export /gm,'')
   .replace(/async function connect\([^)]*\)[\s\S]*?async function read\(\)/,'async function read()')
   .replace(/const api=.*/,"const api=''")

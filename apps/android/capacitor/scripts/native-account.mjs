@@ -8,7 +8,13 @@ const wrap=user=>user&&({uid:user.uid,getIdToken:async()=>{
 export const auth={
   currentUser:null,
   async authStateReady(){this.currentUser=wrap((await call('getCurrentUser')).user)},
-  async signOut(){await call('signOut');this.currentUser=null}
+  async signOut(){
+    if(this.currentUser&&window.Capacitor.isPluginAvailable('Haru')){
+      await window.Capacitor.nativePromise('Haru','stop',{uid:this.currentUser.uid})
+    }
+    await call('signOut')
+    this.currentUser=null
+  }
 }
 export async function login(email,password){
   if(email)await call('signInWithEmailAndPassword',{email,password})

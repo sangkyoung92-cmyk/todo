@@ -19,6 +19,12 @@ function say(msg,undo){
  notice=setTimeout(()=>el.textContent='',undo?6500:3900)
 }
 function draw(){
+ if(scope()!=='practice'&&globalThis.Capacitor?.isPluginAvailable?.('Haru')){
+   const uid=scope(), snapshot=state
+   import('./haru.mjs').then(({scheduleRows})=>{
+     if(snapshot===state&&uid===scope())return window.Capacitor.nativePromise('Haru','schedule',{uid,rows:scheduleRows(snapshot.rows)})
+   }).catch(()=>say('하루 일정을 갱신하지 못했어요'))
+ }
  $('root').innerHTML=view(state,u)
  selected=''
  const box=field()
@@ -122,9 +128,28 @@ async function act(a,id){
  await flush()
  const r=find(id)
  if(a==='edit')return edit(r.type,id,r)
+ if(a==='haru'){
+   const uid=scope()
+   if(uid==='practice')return act('account')
+   const {scheduleRows,haruDraft}=await import('./haru.mjs')
+   const result=await window.Capacitor.nativePromise('Haru','open',{uid,day:u.day,rows:scheduleRows(state.rows)})
+   if(uid!==scope()||!result.type)return
+   const draft=haruDraft(state.rows,result)
+   if(!draft)return
+   if(draft.id&&!confirm('이 날짜에 저장한 시간순 기록이 있어요. 새 내용으로 검토할까요? 저장하면 기존 내용을 교체해요.'))return
+   u.day=draft.type==='task'?today():result.day
+   u.tab='today'
+   u.project=null
+   u.note=null
+   draw()
+   return edit(draft.type,draft.id,draft.seed)
+ }
  if(a==='meeting'){
    const {openMeeting}=await import('./meetings.mjs')
-   return openMeeting({project:find(u.project),dialog,show,close,saveNote:async data=>{
+   const uid=scope()
+   const pauseDay=active=>uid!=='practice'&&window.Capacitor?.isPluginAvailable?.('Haru')
+     ?window.Capacitor.nativePromise('Haru','meeting',{uid,active}):undefined
+   return openMeeting({pauseDay,project:find(u.project),dialog,show,close,saveNote:async data=>{
      await write({action:'create',type:'note',data})
      u.note=state.history[0].target
      draw()

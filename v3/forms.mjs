@@ -6,7 +6,7 @@ const input=(label,k,v='',type='text',extra='')=>`<label>${label}<input name="${
 const select=(label,k,options)=>'<label>'+label+'<select name="'+k+'">'+options+'</select></label>'
 export function editor(state,u,type,id,seed={}){
  const find=k=>state.rows.find(r=>r.id===k)
- const old=find(id), r=old||seed, isSlot=type==='slot'
+ const old=find(id), r=old&&type==='record'?{...old,...seed}:old||seed, isSlot=type==='slot'
  const names={project:'프로젝트',task:'할 일',note:'노트',slot:'실행 일정',record:'하루 기록'}
  const parent=isSlot?find(r.task):null
  const p=id?(r.project||''):(u.tab==='project'&&u.project)||''
@@ -19,7 +19,7 @@ export function editor(state,u,type,id,seed={}){
  if(type==='note'||type==='record'){
    body+=input('기록일','date',r.date||u.day,'date','required')
    if(type==='record')body+='<label>내용<textarea name="body" required maxlength="60000">'+esc(r.body)+'</textarea></label>'
-   body+='<label class="inline"><input type="checkbox" name="private" '+(r.private?'checked':'')+'> 비공개 · GPT 조회 제외</label>'
+   body+='<label class="inline"><input type="checkbox" name="private" '+(r.private?'checked':'')+'> 비공개 · ChatGPT와 Claude 조회 제외</label>'
  }
  if(type==='task'){
    if(r.note)body+=btn('openNote','↗ '+esc(find(r.note).title)+' · '+esc(r.quote),r.note,'soft')

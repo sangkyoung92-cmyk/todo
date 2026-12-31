@@ -39,7 +39,8 @@ export function view(state,u){
  const area=['all','work','life'].map((a,i)=>btn('area',['전체','업무','일상'][i],a,a===u.area?'selected':'')).join('')
  const step=btn('prev',icon('prev'),'','','이전')+btn('now','오늘')+btn('next',icon('next'),'','','다음')
  const areas='<div class="seg" role="group" aria-label="분류">'+area+'</div>'
- const tools='<div class="actions">'+(u.tab==='today'&&day!==today()?btn('now','오늘로','','soft'):'')+btn('search',icon('search')+'<span>검색</span>','','search','전체 검색')+btn('account',scope()==='practice'?mode():icon('settings'),'','mobile',mode()+' · 설정')+'</div>'
+ const haru=globalThis.Capacitor?.isPluginAvailable?.('Haru')?btn('haru','하루','','soft'):''
+ const tools='<div class="actions">'+haru+(u.tab==='today'&&day!==today()?btn('now','오늘로','','soft'):'')+btn('search',icon('search')+'<span>검색</span>','','search','전체 검색')+btn('account',scope()==='practice'?mode():icon('settings'),'','mobile',mode()+' · 설정')+'</div>'
  const top=(title,controls='',cls='')=>'<header class="top '+cls+'">'+title+controls+tools+'</header>'
  const next=list.find(x=>!x.done)
  const blank=t=>'<div class="blank">'+t+'</div>'
@@ -79,7 +80,7 @@ export function view(state,u){
  const record=r=>btn('edit','<small>'+short(r.date)+' · '+(r.area==='life'?'일상':'업무')+(r.private?' · 비공개':'')+(r.source?' · 자동':'')+'</small><div class="excerpt">'+esc(r.body)+'</div>',r.id,'record')
  const loose=tasks.filter(t=>!byTask.has(t.id)&&t.status!=='done')
  const ofDay=records.filter(r=>r.date===day)
- const memo=ofDay.filter(r=>!r.source).at(-1)
+ const memo=ofDay.filter(r=>!r.source&&!(r.body||'').startsWith('[하루 시간순 기록]\n')).at(-1)
  const rail=`<aside><section class="loose"><h2>날짜 없는 일</h2>
  ${rows(loose,'모두 날짜가 있어요')}</section>
  <section><div class="line"><h2><label for="memo">${isToday?'오늘 기록':'하루 기록'}</label></h2>${memo?.private?'<small>비공개</small>':''}<small id="saved"></small>${memo?btn('edit','설정',memo.id,'','기록 설정')+btn('newRecord',icon('plus'),'','','기록 추가'):''}</div>
