@@ -85,7 +85,7 @@ dialog .line{margin-bottom:15px}dialog p{margin:13px 0}dialog form .line{margin:
 label{font-size:14px;color:var(--sub);display:block;margin-top:14px;font-weight:500}
 input,textarea,select{width:100%;background:#fff;border:1px solid var(--edge);border-radius:12px;padding:10px 12px;min-height:46px;color:var(--ink0);font-size:16px;font-weight:400}
 input::placeholder,textarea::placeholder{color:#6b6f7c;opacity:1}
-label input,label textarea,label select{margin-top:5px}input[type=checkbox]{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--navy)}
+label input,label textarea,label select{margin-top:5px}input:is([type=checkbox],[type=radio]){width:20px;height:20px;min-height:0;margin:0;accent-color:var(--navy)}
 textarea{resize:vertical;min-height:140px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pair>*{min-width:0}
 form details{display:grid;gap:12px}form summary,#ai summary{cursor:pointer;padding:10px 0;font-weight:600}form details[open]>label{display:grid;margin:10px 0}
 #progress{font-size:14px;color:var(--sub)}#mic,#aiKey,#keep,#local{margin-top:12px}#ai{margin:15px 0}#draft{min-height:200px}

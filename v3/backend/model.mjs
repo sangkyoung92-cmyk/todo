@@ -63,6 +63,19 @@ export function apply(state, c, actor='웹', now=new Date().toISOString()) {
     check(!assistant(actor)||type!=='record','하루 기록은 조회만 가능해요')
     if(c.action==='delete'){
       check(actor!=='Claude','삭제는 정리노트에서 직접 해 주세요')
+      // 프로젝트는 웹에서만, 안에 든 항목을 어떻게 할지 고른 뒤 함께 정리한다.
+      if(type==='project'&&(c.moveTo||c.cascade)){
+        check(actor==='웹'&&!(c.moveTo&&c.cascade))
+        const inside=[...rows.values()].filter(r=>r.project===old.id)
+        const ids=new Set(inside.map(r=>r.id))
+        const slots=c.cascade?[...rows.values()].filter(r=>r.type==='slot'&&ids.has(r.task)):[]
+        check(inside.length+slots.length<=400,'항목이 400개를 넘어요. 일부를 먼저 정리해 주세요')
+        if(c.moveTo){
+          const to=get(c.moveTo,'project')
+          check(to.id!==old.id&&to.area===old.area,'같은 분류의 다른 프로젝트를 골라 주세요')
+          for(const r of inside)put(r.id,{...r,project:to.id})
+        }else for(const r of [...slots,...inside])put(r.id,null)
+      }
       check(!['project','note','task'].includes(type)||![...rows.values()].some(r=>r[type]===old.id),'연결된 항목을 먼저 정리해 주세요')
       put(old.id,null)
       if(type==='slot'&&!old.done){

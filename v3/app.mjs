@@ -1,7 +1,7 @@
 import {today,shift} from './backend/model.mjs'
 import {resume,read,save,api,scope,connect,leave,newer} from './data.mjs'
 import {esc,btn,icon,view} from './views.mjs'
-import {frame,editor,command} from './forms.mjs'
+import {frame,editor,command,projectRemoval,removal} from './forms.mjs'
 import {parseQuick} from './quick.mjs'
 const $=id=>document.getElementById(id)
 const u={area:'all',tab:'today',day:today(),month:false}
@@ -161,6 +161,7 @@ async function act(a,id){
    if(instances.length>1)return edit('task',id,r)
  }
  if(a==='tick')return commit({action:'update',id,data:r.type==='slot'?{done:!r.done}:{status:r.status==='done'?'todo':'done'}})
+ if(a==='removeProject'||a==='delete'&&r.type==='project')return show(projectRemoval(state,id))
  if(a==='delete')return confirm('이 항목을 삭제할까요?')&&commit({action:'delete',id})
  if(a==='undo'&&id&&Number(id)!==state.version)throw Error('그사이 내용이 바뀌었어요. 변경 이력에서 확인해 주세요')
  if(a==='undo')return commit({action:'undo'})
@@ -222,6 +223,11 @@ document.onsubmit=e=>{
    if(f.id==='quick'){
      const {title,time}=parseQuick(f.elements.title.value)
      return commit({action:'create',type:'task',data:{title,area:f.elements.area.value},dates:[u.day],time})
+   }
+   if(f.id==='removeProject'){
+     const c=removal(f)
+     if(c.cascade&&!confirm('안에 든 노트와 할 일, 일정까지 모두 지울까요?'))return
+     return commit(c)
    }
    const {type,id,seed}=editing
    await commit(command(f,type,id,seed,u))

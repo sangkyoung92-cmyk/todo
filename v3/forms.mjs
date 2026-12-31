@@ -32,6 +32,24 @@ export function editor(state,u,type,id,seed={}){
  if(isSlot)body+=btn('edit','↗ '+esc(parent.title)+' · 업무 상세',parent.id,'soft')+(parent.note?btn('openNote','↗ 회의록',parent.note,'soft'):'')+'<div class="pair">'+input('수행일','date',r.date,'date','required')+input('시간','time',r.time,'time')+'</div><label class="inline"><input name="done" type="checkbox" '+(r.done?'checked':'')+'> 이날 완료</label>'
  return frame(names[type]+(id?' 수정':' 추가'),`<form id="editor">${body}<div class="line">${id?btn('delete',isSlot?'이 일정만 삭제':'삭제',id,'danger'):''}<button class="primary">저장</button></div></form>`)
 }
+// 프로젝트 삭제 전에 안에 든 노트와 할 일을 옮길지 함께 지울지 고른다.
+export function projectRemoval(state,id){
+ const p=state.rows.find(r=>r.id===id)
+ const inside=state.rows.filter(r=>r.project===id)
+ const count=type=>inside.filter(r=>r.type===type).length
+ const others=state.rows.filter(r=>r.type==='project'&&r.id!==id&&r.area===p.area)
+ const body=inside.length
+   ?`<p>노트 ${count('note')}개와 할 일 ${count('task')}개가 들어 있어요.</p>`
+    +(others.length?'<label class="inline"><input type="radio" name="how" value="move" checked> 다른 프로젝트로 옮기고 삭제</label>'+select('옮길 프로젝트','moveTo',others.map(x=>option(x.id,x.title)).join('')):'<p>옮길 수 있는 같은 분류의 프로젝트가 없어요. 보관하려면 새 프로젝트를 먼저 만들어 주세요.</p>')
+    +'<label class="inline"><input type="radio" name="how" value="all" '+(others.length?'':'required')+'> 노트와 할 일, 일정까지 모두 삭제</label>'
+   :'<p>비어 있는 프로젝트예요.</p>'
+ return frame('‘'+p.title+'’ 삭제',`<form id="removeProject" data-id="${esc(id)}">${body}<div class="line">${btn('close','취소')}<button class="primary">삭제</button></div></form>`)
+}
+export function removal(form){
+ const {how,moveTo}=Object.fromEntries(new FormData(form))
+ const c={action:'delete',id:form.dataset.id}
+ return how==='move'?{...c,moveTo}:how==='all'?{...c,cascade:true}:c
+}
 export function command(form,type,id,seed,u){
  const data=Object.fromEntries(new FormData(form))
  const c={action:id?'update':'create',type,id,data}

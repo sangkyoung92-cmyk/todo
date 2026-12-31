@@ -108,7 +108,7 @@ export function view(state,u){
    const n=notes.find(r=>r.id===u.note)||notes[0]
    u.note=n?.id
    const linked=tasks.filter(t=>t.project===p.id)
-   return `${top('<h1>'+dot(p)+esc(p.title)+'</h1>','<div class="projectactions">'+btn('edit','이름 수정',p.id)+(api?btn('meeting','회의 기록','','soft'):'')+btn('newNote',icon('plus')+'노트','','primary')+'</div>')}
+   return `${top('<h1>'+dot(p)+esc(p.title)+'</h1>','<div class="projectactions">'+btn('edit','이름 수정',p.id)+btn('removeProject','삭제',p.id,'danger')+(api?btn('meeting','회의 기록','','soft'):'')+btn('newNote',icon('plus')+'노트','','primary')+'</div>')}
    <div class="projectbar">${projects.map(x=>btn('project',esc(x.title),x.id,p===x?'soft':'')).join('')}${btn('newProject','＋ 프로젝트')}</div>
    <div class="book"><div class="notes">${notes.map(noteLink).join('')||blank('첫 회의록을 남겨 보세요')}</div><div class="card">
    ${n?`<div class="line"><h2>${esc(n.title)}</h2>${btn('edit','노트 설정',n.id)}</div>
@@ -124,7 +124,7 @@ export function view(state,u){
  const due=tasks.filter(t=>t.status!=='done'&&t.due&&t.due<=day&&!list.some(s=>s.task===t.id))
  const content=u.tab==='today'?heading+'<div class="split"><div>'+focus()+daily(areas)+(due.length?'<section class="more"><h2>마감 확인</h2>'+rows(due)+'</section>':'')+(overdue.length?'<section class="more"><h2>이전 미완료</h2>'+rows(overdue)+'</section>':'')+'</div>'+rail+'</div>':u.tab==='calendar'?calendar():u.tab==='project'?project():top('<h1>기록</h1>',areas+btn('newRecord',icon('plus')+'기록','','primary'))+'<div class="card">'+(stream()||blank('아직 기록이 없어요'))+'</div>'
  return `<nav aria-label="주 메뉴"><div class="logo">정리노트</div><div class="links">${nav}</div>
- <div class="sideprojects"><div class="line"><small>프로젝트</small>${btn('newProject',icon('plus'),'','','새 프로젝트')}</div>${projects.map(p=>btn('project',dot(p)+esc(p.title),p.id,u.tab==='project'&&u.project===p.id?'active':'')).join('')}</div>
+ <div class="sideprojects"><div class="line"><small>프로젝트</small>${btn('newProject',icon('plus')+'추가','','','새 프로젝트')}</div>${projects.map(p=>btn('project',dot(p)+esc(p.title),p.id,u.tab==='project'&&u.project===p.id?'active':'')).join('')}</div>
  <footer>${btn('history',icon('history')+'변경 이력')}${btn('account',icon('settings')+mode()+' · 설정')}</footer></nav>
  <main class="${u.tab}"><article>${content}</article></main>`
 }
