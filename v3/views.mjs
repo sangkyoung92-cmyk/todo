@@ -47,16 +47,16 @@ export function view(state,u){
    const s=x.type==='slot'?x:null,t=s?find(s.task):x,p=find(t.project),done=s?s.done:t.status==='done'
    const planned=byTask.get(t.id)||[]
    const firstPending=planned.find(x=>!x.done)
-   const late=t.due&&!done?'<small class="due '+(t.due<=today()?'urgent':'')+'">'+(t.due===today()?'오늘':short(t.due))+' 마감</small>':''
+   const late=t.due&&!done?' <span class="due '+(t.due<=today()?'urgent':'')+'">'+(t.due===today()?'오늘':short(t.due))+' 마감</span>':''
    const plan=s?(!done&&s.date<today()?btn('move','오늘로',s.id+'|'+today(),'soft'):'')
      :firstPending?btn('edit',short(firstPending.date)+' · '+planned.filter(x=>x.done).length+'/'+planned.length,firstPending.id,'soft')
      :planned.length?btn('edit','일정 보기',t.id,'soft')
      :done?'':btn('plan',icon('calendar'),t.id,'',t.title+' 날짜 지정')+btn('doToday','오늘 하기',t.id,'soft')
-   return `<div class="row ${done?'done':''} ${s&&s===next?'next':''}" ${s?'draggable="true" data-drag="'+s.id+'"':''}>
+   return `<div class="row ${plan?'planned':''} ${done?'done':''} ${s&&s===next?'next':''}" ${s?'draggable="true" data-drag="'+s.id+'"':''}>
     ${s?btn('edit',s.time||'종일',s.id,'time'):''}
     ${btn('tick','<span>'+(done?icon('check'):'')+'</span>',x.id,'tick',t.title+(done?' 완료 취소':' 완료'))}
-    ${btn('edit','<strong>'+esc(t.title)+'</strong><small>'+(p?dot(p)+esc(p.title):t.area==='work'?'업무':'일상')+(s&&s.date!==day?' · '+short(s.date):'')+(t.owner?' · '+esc(t.owner):'')+(t.status!=='todo'&&!done?' · '+statuses[t.status]:'')+'</small>',x.id,'grow')}
-    ${late}${plan}
+    ${btn('edit','<strong>'+esc(t.title)+'</strong><small>'+(p?dot(p)+esc(p.title):t.area==='work'?'업무':'일상')+(s&&s.date!==day?' · '+short(s.date):'')+(t.owner?' · '+esc(t.owner):'')+(t.status!=='todo'&&!done?' · '+statuses[t.status]:'')+late+'</small>',x.id,'grow')}
+    ${plan?'<div class="plan">'+plan+'</div>':''}
    </div>`
  }).join('')||blank(emptyText)
  const quick=btn('newTask',icon('plus')+'할 일 추가','','primary')
