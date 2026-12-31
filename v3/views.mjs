@@ -83,7 +83,7 @@ export function view(state,u){
  const record=r=>btn('edit','<small>'+short(r.date)+' · '+(r.area==='life'?'일상':'업무')+(r.private?' · 비공개':'')+(r.source?' · 자동':'')+'</small><div class="excerpt">'+esc(r.body)+'</div>',r.id,'record')
  const loose=tasks.filter(t=>!byTask.has(t.id)&&t.status!=='done')
  const ofDay=records.filter(r=>r.date===day)
- const memo=ofDay.filter(r=>!r.source).at(-1)
+ const memo=ofDay.filter(r=>!r.source&&!r.body.startsWith('하루 요약 ·')).at(-1)
  const rail=`<aside><section class="loose"><h2>날짜 없는 일</h2>
  ${rows(loose,'모두 날짜가 있어요')}</section>
  <section><div class="line"><h2><label for="memo">${isToday?'오늘 기록':'하루 기록'}</label></h2>${memo?.private?'<small>비공개</small>':''}<small id="saved"></small>${memo?btn('edit','설정',memo.id,'','기록 설정')+btn('newRecord',icon('plus'),'','','기록 추가'):''}</div>

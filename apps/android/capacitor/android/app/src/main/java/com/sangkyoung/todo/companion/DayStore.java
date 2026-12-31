@@ -50,6 +50,45 @@ final class DayStore {
             return out;
         }
     }
+    private File names(){return new File(root,"places.json");}
+    private JSONObject places() throws Exception {
+        if(!names().exists())return new JSONObject();
+        return new JSONObject(new String(java.nio.file.Files.readAllBytes(names().toPath()),"UTF-8"));
+    }
+    private String nearest(JSONObject saved,String coords)throws Exception {
+        String[] xy=coords.split(", ");
+        double lat=Double.parseDouble(xy[0]),lon=Double.parseDouble(xy[1]);
+        Iterator<String> keys=saved.keys();
+        String closest=null;
+        float min=150;
+        float[] meters=new float[1];
+        while(keys.hasNext()){
+            String key=keys.next();
+            String[] p=key.split(", ");
+            android.location.Location.distanceBetween(lat,lon,Double.parseDouble(p[0]),Double.parseDouble(p[1]),meters);
+            if(meters[0]<min){closest=key;min=meters[0];}
+        }
+        return closest;
+    }
+    void namePlace(String coords,String name)throws Exception {
+        JSONObject saved=places();
+        String existing=nearest(saved,coords);
+        if(existing!=null)saved.remove(existing);
+        if(!name.isEmpty())saved.put(coords,name);
+        java.nio.file.Files.write(names().toPath(),saved.toString().getBytes("UTF-8"));
+    }
+    JSONArray display(String date)throws Exception {
+        JSONObject saved=places();
+        JSONArray rows=read(date);
+        for(int i=0;i<rows.length();i++){
+            JSONObject item=rows.getJSONObject(i);
+            if(!"place".equals(item.getString("type")))continue;
+            String coords=item.getString("label");
+            String key=nearest(saved,coords);
+            if(key!=null)item.put("coords",coords).put("label",saved.getString(key));
+        }
+        return rows;
+    }
     void clear(String date) throws Exception {
         JSONArray rows=read(date);
         for(int i=0;i<rows.length();i++) {

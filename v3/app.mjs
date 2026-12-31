@@ -1,4 +1,4 @@
-import {mountDay,stopDay,checkMic} from './day.mjs'
+import {mountDay,stopDay,checkMic,uploadPending} from './day.mjs'
 let dayAction
 import {today,shift} from './backend/model.mjs'
 import {resume,read,save,api,scope,connect,leave,newer} from './data.mjs'
@@ -22,7 +22,7 @@ function say(msg,undo){
 }
 function draw(){
  $('root').innerHTML=view(state,u)
- if(u.tab==='daylog')dayAction=mountDay({el:$('daylog'),day:u.day,rows:state.rows,show,close,edit,say})
+ if(u.tab==='daylog')dayAction=mountDay({el:$('daylog'),day:u.day,rows:state.rows,show,close,edit,say,send:shareDay})
  selected=''
  const box=field()
  if(box){
@@ -180,7 +180,7 @@ async function act(a,id){
    Object.assign(u,{tab:'today',area:'all',project:null,note:null})
  }
  if(a==='refresh')state=await read()
- if(a==='nav') {u.tab=id;if(id==='today')u.day=today();window.scrollTo(0,0)}
+ if(a==='nav') {if(!$('toast').querySelector('button'))$('toast').textContent='';u.tab=id;if(id==='today')u.day=today();window.scrollTo(0,0)}
  if(a==='area')u.area=id
  if(a==='datePicker'){
    show(frame('날짜로 이동','<form id="jump"><input type="date" required name="day" value="'+u.day+'"><button class="primary">이동</button></form>'))
@@ -252,6 +252,21 @@ document.ondrop=e=>{
    safely(()=>commit({action:'update',id,data:{date}}))
  }
 }
+let sharing=false
+async function shareDay(){
+ if(!state||sharing||dirty||saving||dialog.open||document.hidden||document.activeElement?.matches('input,textarea'))return
+ sharing=true
+ const before=state
+ try{
+   await uploadPending(before.rows,async command=>{
+     if(before!==state||dirty||saving||dialog.open||document.activeElement?.matches('input,textarea'))throw Error('집계 공유 대기 중')
+     await commit(command)
+     say('하루 집계를 공유했어요')
+   })
+ }finally{sharing=false}
+}
+document.addEventListener('visibilitychange',()=>safely(shareDay))
+setInterval(()=>safely(shareDay),20000)
 async function sync(){
  if(!state||document.hidden||saving||dirty||dialog.open||document.activeElement?.matches('input,textarea'))return
  const old=state
@@ -265,7 +280,7 @@ window.onstorage=()=>safely(sync)
 window.onfocus=()=>safely(sync)
 setInterval(()=>safely(sync),30000)
 safely(async()=>{
- try{state=api?await resume():await read();draw()}
+ try{state=api?await resume():await read();draw();safely(shareDay)}
  catch(e){
    $('root').textContent='계정 연결에 실패했습니다. '
    const retry=document.createElement('button')

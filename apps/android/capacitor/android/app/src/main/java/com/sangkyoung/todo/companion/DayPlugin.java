@@ -32,7 +32,7 @@ public class DayPlugin extends Plugin {
             result.put("musicAccess",access());
             result.put("active",s.owner.equals(DayService.owner));
             result.put("busy",DayService.owner!=null);
-            result.put("items",s.read(c.getString("day")));
+            result.put("items",s.display(c.getString("day")));
             if(s.owner.equals(DayService.owner)){
                 result.put("paused",DayService.paused);
                 result.put("modes",DayService.modes);
@@ -78,6 +78,11 @@ public class DayPlugin extends Plugin {
         if(store(c).owner.equals(DayService.owner)&&Arrays.asList("pause","resume","stop").contains(cmd))
             getContext().startService(new Intent(getContext(),DayService.class).setAction(cmd));
         c.resolve();
+    }
+    @PluginMethod public void namePlace(PluginCall c){
+        try{
+            store(c).namePlace(c.getString("coords"),c.getString("name"));c.resolve();
+        }catch(Exception e){c.reject("장소 이름 저장 실패");}
     }
     @PluginMethod public void clear(PluginCall c){
         try {
