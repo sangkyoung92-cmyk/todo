@@ -18,7 +18,7 @@ export function editor(state,u,type,id,seed={}){
  if(type==='task'&&!r.note)body+=select('소속 프로젝트 · 선택 시 프로젝트 분류 적용','project',option('','없음')+projects.map(x=>option(x.id,x.title,p)).join(''))
  if(type==='note'||type==='record'){
    body+=input('기록일','date',r.date||u.day,'date','required')
-   if(type==='record')body+='<label>내용<textarea name="body" required maxlength="60000">'+esc(r.body)+'</textarea></label>'
+   if(type==='record')body+='<small>비공개를 끄면 연결된 AI가 아래 글을 읽을 수 있어요.</small><label>내용<textarea name="body" required maxlength="60000">'+esc(r.body)+'</textarea></label>'
    body+='<label class="inline"><input type="checkbox" name="private" '+(r.private?'checked':'')+'> 비공개 · ChatGPT와 Claude 조회 제외</label>'
  }
  if(type==='task'){
@@ -29,7 +29,7 @@ export function editor(state,u,type,id,seed={}){
    body+=select('반복 추가','repeat',option('','한 번')+option('1','매일')+option('7','매주 같은 요일'))+input('반복 종료일','until','','date')
  }
  if(type==='task'&&!id)body+='</details>'
- if(isSlot)body+=btn('edit','↗ '+esc(parent.title)+' · 업무 상세',parent.id,'soft')+(parent.note?btn('openNote','↗ 회의록',parent.note,'soft'):'')+'<div class="pair">'+input('수행일','date',r.date,'date','required')+input('시간','time',r.time,'time')+'</div><label class="inline"><input name="done" type="checkbox" '+(r.done?'checked':'')+'> 이날 완료</label>'
+ if(isSlot)body+=(r.done?btn('slotMemo','완료 메모 추가',id,'soft'):'')+btn('edit','↗ '+esc(parent.title)+' · 업무 상세',parent.id,'soft')+(parent.note?btn('openNote','↗ 회의록',parent.note,'soft'):'')+'<div class="pair">'+input('수행일','date',r.date,'date','required')+input('시간','time',r.time,'time')+'</div><label class="inline"><input name="done" type="checkbox" '+(r.done?'checked':'')+'> 이날 완료</label>'
  return frame(names[type]+(id?' 수정':' 추가'),`<form id="editor">${body}<div class="line">${id?btn('delete',isSlot?'이 일정만 삭제':'삭제',id,'danger'):''}<button class="primary">저장</button></div></form>`)
 }
 export function command(form,type,id,seed,u){

@@ -40,9 +40,15 @@ export function dayItems(rows,day,feed,area='all'){
     if(r.type==='record'||r.type==='note'){
       const note=r.type==='note'
       const created=Date.parse(r.created)
+      const linked=!note&&items.find(x=>{
+        if(x.kind!=='일정')return false
+        const slot=visible.find(s=>s.id===x.id)
+        const task=visible.find(t=>t.id===slot.task)
+        return slot.done&&task.area===r.area&&r.body.startsWith('['+task.title+']\n')
+      })
       items.push({kind:note?'노트':'기록',action:note?'openNote':'edit',id:r.id,
         title:note?r.title:r.body,private:r.private,
-        time:Number.isFinite(created)&&today(created)===day?kst.format(created):''})
+        time:linked?linked.time:Number.isFinite(created)&&today(created)===day?kst.format(created):''})
     }
   }
   const targets={'사진':'photos','영상':'video','녹음':'recordings','위치':'places'}

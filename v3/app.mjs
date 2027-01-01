@@ -53,16 +53,21 @@ function draw(){
  }
  feed=null
  $('root').innerHTML=view(state,u)
+ const activeNote=document.querySelector('.notes .current')
+ if(activeNote)activeNote.parentElement.scrollLeft=activeNote.offsetLeft-activeNote.parentElement.offsetLeft
  paintFeed()
  loadFeed()
  selected=''
  const box=field()
  if(box){
    box.maxLength=60000
-   if(box.id==='body')box.onselect=()=>selected=box.value.substring(box.selectionStart,box.selectionEnd).trim()
+   if(box.id==='body')box.onselect=()=>{
+     selected=box.value.substring(box.selectionStart,box.selectionEnd).trim()
+     box.parentElement.classList.toggle('selecting',!!selected)
+   }
    box.oninput=()=>{
      dirty=true
-     $('saved').textContent='편집 중'
+     $('saved').textContent='저장 중…'
      clearTimeout(timer)
      timer=setTimeout(()=>safely(flush),850)
    }
@@ -105,7 +110,11 @@ async function flush(){
  clearTimeout(timer)
  if(!dirty)return
  const box=field(),body=box.value
- if(box.id==='body')await write({action:'update',id:u.note,data:{body}})
+ if(box.id==='body'){
+   try{await write({action:'update',id:u.note,data:{body}})}
+   catch(e){$('saved').textContent='저장 실패';$('saved').parentElement.classList.add('failed');throw e}
+   $('saved').parentElement.classList.remove('failed')
+ }
  else if(body.trim()){
    const {record,day}=box.dataset
    await write(record?{action:'update',id:record,data:{body}}:{action:'create',type:'record',data:{body,date:day,area:u.area==='all'?'life':u.area}})
@@ -162,7 +171,17 @@ async function act(a,id){
    if(a==='log-stop')await shareDay()
    return
  }
- if(a==='trash'&&r?.type==='slot')return commit({action:'delete',id})
+ if(a==='projectMenu')return show(frame('프로젝트 관리',btn('edit','이름 수정',id,'soft')+btn('newProject','새 프로젝트','','primary')))
+ if(a==='slotMemo'){
+   const task=find(r.task)
+   return edit('record','',{date:r.completedAt?today(Date.parse(r.completedAt)):r.date,area:task.area,body:'['+task.title+']\n'})
+ }
+ if(a==='attach'){
+   const media=feed?.day===u.day
+     ?'<div class="journal-tools">'+[['photos','사진'],['video','영상'],['audio','녹음'],['places','위치']].map(([key,label])=>btn('haru',label,key)).join('')+btn('mood','기분')+'</div><p>사진·영상·녹음 원본은 이 기기에만 저장돼요.</p>'
+     :hasHaru()?btn(feed?.login?'account':'showDay','기기 기록 연결','','soft'):''
+   return show(frame('추가하기',btn('detail','할 일 상세','task','soft')+btn('detail','메모 · 비공개 설정','record','soft')+media))
+ }
  if(a==='edit')return edit(r.type,id,r)
  if(a==='dayMode'||a==='showDay'){
    u.tab='timeline'
@@ -180,6 +199,7 @@ async function act(a,id){
  if(a==='haru'||a==='publishDay'){
    const uid=scope()
    if(uid==='practice')return act('account')
+   if(dialog.open)close()
    const result=a==='publishDay'
      ?{type:'record',day:u.day,text:dayText(state.rows,u.day,feed)}
      :await haruCall('open',{section:id,rows:scheduleRows(state.rows)})
@@ -213,7 +233,9 @@ async function act(a,id){
  if(['newTask','addOn'].includes(a))return edit('task')
  if(a==='detail'){
    const form=$('quick').elements
-   return edit('task','',{title:form.title.value.trim(),area:form.area.value})
+   const text=form.title.value.trim()
+   const area=u.area==='all'?(id==='record'?'life':'work'):u.area
+   return id==='record'?edit('record','',{body:text,area,private:form.kind.value==='private'}):edit('task','',{title:text,area})
  }
  if(a==='doToday')return commit({action:'update',id,data:{},dates:[today()]})
  if(a==='move'){
@@ -242,7 +264,7 @@ async function act(a,id){
  if(a==='undo')return commit({action:'undo'})
  if(a==='history')return history()
  if(a==='search')return search()
- if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<small>정리노트 3.1.1</small><a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
+ if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<small>정리노트 3.1.2</small><a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
  if(a==='login'||a==='existing'||a==='logout'){
    await stopDay()
    state=await (a==='logout'?leave():connect(undefined,undefined,a==='existing'))
@@ -250,7 +272,7 @@ async function act(a,id){
  }
  if(a==='refresh')state=await read()
  if(a==='nav'){
-   if(id==='today'&&u.tab!=='timeline')u.day=today()
+   if(id==='today'&&u.tab==='today')u.day=today()
    u.tab=id
    u.archive=false
    window.scrollTo(0,0)
@@ -288,6 +310,15 @@ document.onclick=e=>{
  const b=e.target.closest('[data-a]')
  if(b)safely(()=>act(b.dataset.a,b.dataset.id))
 }
+document.addEventListener('change',e=>{
+ if(e.target.id==='projects')safely(()=>act('project',e.target.value))
+ if(e.target.name==='kind'){
+   const input=$('quick').elements.title,memo=e.target.value!=='task'
+   input.placeholder=memo?(e.target.value==='private'?'AI 조회 제외':'AI 조회 가능 메모'):'3시 자료 전달'
+   input.maxLength=memo?60000:300
+   input.focus()
+ }
+})
 document.onsubmit=e=>{
  e.preventDefault()
  const f=e.target
@@ -303,8 +334,13 @@ document.onsubmit=e=>{
      return
    }
    if(f.id==='quick'){
+     if(f.elements.kind.value!=='task'){
+       const body=f.elements.title.value.trim()
+       if(!body)throw Error('메모를 입력해 주세요')
+       return commit({action:'create',type:'record',data:{body,private:f.elements.kind.value==='private',date:u.day,area:u.area==='all'?'life':u.area}})
+     }
      const {title,time}=parseQuick(f.elements.title.value)
-     return commit({action:'create',type:'task',data:{title,area:f.elements.area.value},dates:[u.day],time})
+     return commit({action:'create',type:'task',data:{title,area:u.area==='all'?'work':u.area},dates:[u.day],time})
    }
    const {type,id,seed}=editing
    await commit(command(f,type,id,seed,u))

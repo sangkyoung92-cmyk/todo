@@ -1,15 +1,67 @@
-.trash{color:#757987;padding:0;flex:0 0 44px;order:5}
-.trash:hover,.trash:focus-visible{color:var(--wine);background:#f8e6e7}
-.event .trash{min-height:32px;flex-basis:26px}
-.event .trash svg{width:15px}
-
 .capture-actions,.source{display:flex;align-items:center;gap:8px}
 .capture-actions{margin-top:12px;flex-wrap:wrap}
 .capture-actions button{font-size:14px;flex:auto}
 .source{padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .source input{width:22px;height:22px;flex:none}
 .consent{font-size:14px;margin:14px 0;color:var(--wine)}
+
+.strip em{width:auto;min-width:17px;height:15px;text-align:center;font:600 11px/15px system-ui;font-style:normal;border-radius:6px}
+.strip em.has{background:#e1e6ef;color:#324365}
+.strip .focus em.has{background:var(--gold);color:var(--navy)}
+.strip b{white-space:nowrap}
+.row.next{background:var(--navy);color:white;padding:6px 10px;border-radius:16px;margin:6px 0;border:0}
+.next .time,.next .later,.next .urgent{color:var(--gold)}
+.next .grow small{color:#d9dfe9}
+.next button:hover{background:var(--navy2)}
+.next .tick span{border-color:var(--gold)}
+.later{font-size:13px;white-space:nowrap;padding:0 4px}
+.calendar .daytop .strip{order:3}
+.calendar .daytop .seg{margin-left:auto}
+#quick button[data-a=attach]{padding:0;width:44px}
+#quick select{padding:0 2px;color:var(--ink0);font-weight:600}
+#projects{background:transparent;border:0;font:inherit;max-width:100%;padding:0 6px 0 0}
+.project h1{min-width:0;max-width:100%}
+.savebar{position:sticky;bottom:0;background:white;min-height:48px}
+.savebar [data-a=saveNote],.savebar [data-a=extract]{display:none}
+.failed [data-a=saveNote],.selecting [data-a=extract]{display:inline-flex}
+.notes .current{box-shadow:inset 0 -3px var(--navy)}
+.capture-actions.ongoing{position:sticky;top:0;z-index:3}
+.capture-actions{background:var(--ground);padding:6px 0;margin:0 0 10px}
+.capture-actions small{font-weight:600;color:var(--navy)}
+.capture-actions button{padding:6px 9px}
+.capture-actions .capturing{background:#f7e1e4;color:var(--wine)}
+.day-list .line{flex-wrap:wrap;gap:4px}
+.day-list .line button{font-size:14px;padding:6px 9px}
+.journal-tools{grid-template-columns:repeat(3,1fr)}
+.day-list .line h2{margin-right:auto}
+.journal-more{margin-top:16px}
 @media(max-width:760px){
- .month .event .trash{display:none}
- .grid:not(.month) .event .trash{min-height:44px;flex-basis:44px}
+ .calendar article,.timeline article{padding-bottom:calc(var(--bar) + 110px + env(safe-area-inset-bottom))}
+ .calendar .quickbar{position:fixed;background:white;border-top:1px solid var(--line);padding:10px 16px 6px}
+ .calendar #quick{margin:0}
+ .savebar{bottom:calc(var(--bar) + env(safe-area-inset-bottom))}
+ .calendar .daytop .seg{margin:0;width:100%}
+ .calendar .daytop .seg button{flex:1}
+ .split .card>.line{flex-wrap:wrap;margin-bottom:10px}
+ .row.next .time{width:39px;font-size:13px}
+ .row.next .tick{width:36px}
+ .projectactions button{white-space:nowrap}
+ .projectactions{gap:6px}
+ .notelink{max-width:80%}
+ .day-event{grid-template-columns:44px minmax(0,1fr) 18px}
+ .row.planned:not(aside .row){flex-wrap:wrap}
+ .row.planned:not(aside .row) .grow{min-width:105px}
+ .row.planned .plan{margin-left:auto}
+}
+
+#quick select{width:68px}
+#quick select:has(option[value=private]:checked){width:105px}
+#quick input::placeholder{font-size:14px;color:var(--sub)}
+.next .tick span{background:transparent}
+.strip .focus em{color:white}
+.strip .focus .has{color:var(--navy)}
+@media(max-width:360px){
+ #quick{gap:0}
+ #quick input{padding:0 3px}
+ .quickbar,.calendar .quickbar{padding-inline:8px}
 }
