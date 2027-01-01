@@ -1,5 +1,7 @@
 package kr.myday.privatejournal;
 
+import com.sangkyoung.todo.companion.CaptureNotice;
+
 import android.Manifest;
 import android.app.*;
 import android.content.*;
@@ -22,7 +24,7 @@ public final class Recorder extends Service implements android.location.Location
     public static volatile boolean armed=false;
     // 32 kbps mono AAC: 1 h is about 14 MB, under the per-file backup limit below.
     static final long MAX_FILE=40L*1024*1024;
-    static final String TICK="kr.myday.privatejournal.TICK", CHANNEL="record";
+    static final String TICK="kr.myday.privatejournal.TICK", CHANNEL=CaptureNotice.AUDIO;
     private static final DateTimeFormatter CLOCK=DateTimeFormatter.ofPattern("HH:mm");
     private final Handler handler=new Handler(Looper.getMainLooper());
     private static Recorder running;
@@ -139,14 +141,12 @@ public final class Recorder extends Service implements android.location.Location
     static PendingIntent alarm(Context c){return PendingIntent.getBroadcast(c,5,new Intent(c,RecordAlarm.class).setAction(TICK),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
     private void cancelAlarm(){getSystemService(AlarmManager.class).cancel(alarm(this));}
     static void createChannel(Context context){
-        NotificationChannel channel=new NotificationChannel(CHANNEL,"녹음",NotificationManager.IMPORTANCE_LOW);
-        channel.enableLights(false);
-        context.getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        CaptureNotice.register(context);
     }
     private void foreground(){
         createChannel(this);
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b=new Notification.Builder(this,CHANNEL).setOnlyAlertOnce(true).setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentIntent(open).setOngoing(true);
+        Notification.Builder b=CaptureNotice.ongoing(this,CHANNEL).setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentIntent(open);
         if(meeting)b.setContentTitle("회의 녹음 중 · 하루 녹음 일시정지");
         else if(rec!=null)b.setContentTitle(manual?"정리노트 · 녹음 중":"정리노트 · 예약 녹음 중").setContentText("녹음은 폰에만 저장돼요.").setUsesChronometer(true).setWhen(startedAt)
             .addAction(new Notification.Action.Builder(null,"녹음 중지",PendingIntent.getService(this,2,new Intent(this,Recorder.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)).build());

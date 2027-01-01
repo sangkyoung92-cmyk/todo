@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FirebaseAuthenticationPlugin.class);
         registerPlugin(FirebaseFirestorePlugin.class);
         if (android.os.Build.VERSION.SDK_INT >= 33) {
+            CaptureNotice.register(this);
             registerPlugin(kr.myday.privatejournal.HaruPlugin.class);
             registerPlugin(DayPlugin.class);
         }

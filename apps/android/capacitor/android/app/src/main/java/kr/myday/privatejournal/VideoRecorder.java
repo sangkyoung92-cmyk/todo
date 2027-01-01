@@ -1,5 +1,7 @@
 package kr.myday.privatejournal;
 
+import com.sangkyoung.todo.companion.CaptureNotice;
+
 import android.Manifest;
 import android.app.*;
 import android.content.*;
@@ -19,7 +21,7 @@ import java.util.List;
 
 public final class VideoRecorder extends Service {
     static final String STOP="stop";
-    private static final String CHANNEL="video";
+    private static final String CHANNEL=CaptureNotice.VIDEO;
     private static final int NOTIFICATION=9;
     public static volatile boolean active;
     static long startedAt;
@@ -40,8 +42,7 @@ public final class VideoRecorder extends Service {
         }
         if(active||closing)return START_NOT_STICKY;
         try{
-            getSystemService(NotificationManager.class).createNotificationChannel(
-                new NotificationChannel(CHANNEL,"영상 촬영",NotificationManager.IMPORTANCE_LOW));
+            CaptureNotice.register(this);
             startForeground(NOTIFICATION,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
             active=true;
             openCamera(intent.getIntExtra("rotation",Surface.ROTATION_0)*90);
@@ -54,8 +55,8 @@ public final class VideoRecorder extends Service {
     private Notification notification(){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop=PendingIntent.getService(this,0,new Intent(this,VideoRecorder.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder builder=new Notification.Builder(this,CHANNEL).setOnlyAlertOnce(true)
-            .setSmallIcon(android.R.drawable.ic_menu_camera).setContentIntent(open).setOngoing(true)
+        Notification.Builder builder=CaptureNotice.ongoing(this,CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_menu_camera).setContentIntent(open)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentTitle(startedAt==0?"정리노트 · 촬영 준비 중":"정리노트 · 영상 촬영 중")
             .addAction(new Notification.Action.Builder(null,"촬영 중지",stop).build());

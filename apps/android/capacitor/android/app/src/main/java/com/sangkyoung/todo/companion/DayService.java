@@ -23,16 +23,16 @@ public class DayService extends LifecycleService implements LocationListener {
     private long started;
     private DayCamera camera;
     private Location last;
-    private static final String CHANNEL="journal_day";
+    private static final String CHANNEL=CaptureNotice.DAY;
     private PendingIntent command(String cmd){
         return PendingIntent.getService(this,0,new Intent(this,DayService.class).setAction(cmd),PendingIntent.FLAG_IMMUTABLE);
     }
     private Notification notice(){
         String label=(modes.contains("voice")?"녹음 ":"")+(modes.contains("photo")?"사진 ":"")+
             (modes.contains("place")?"위치 ":"");
-        return new Notification.Builder(this,CHANNEL)
+        return CaptureNotice.ongoing(this,CHANNEL)
             .setContentTitle(paused?"하루 기록 일시정지":"하루 기록 중 · "+label)
-            .setSmallIcon(android.R.drawable.ic_menu_recent_history).setOngoing(true)
+            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE))
             .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,paused?"계속":"일시정지",command(paused?"resume":"pause")).build())
@@ -52,7 +52,7 @@ public class DayService extends LifecycleService implements LocationListener {
                 owner=store.owner;
                 paused=false;
                 NotificationManager nm=getSystemService(NotificationManager.class);
-                nm.createNotificationChannel(new NotificationChannel(CHANNEL,"하루 기록 제어",NotificationManager.IMPORTANCE_LOW));
+                CaptureNotice.register(this);
                 int types=0;
                 if(modes.contains("voice"))types|=ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
                 if(modes.contains("photo"))types|=ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
