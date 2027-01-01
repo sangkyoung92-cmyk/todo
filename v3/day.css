@@ -65,3 +65,6 @@
  #quick input{padding:0 3px}
  .quickbar,.calendar .quickbar{padding-inline:8px}
 }
+
+.journal-quick button{padding-inline:5px}
+.journal-quick [data-id=video]{font-weight:600;color:var(--navy)}

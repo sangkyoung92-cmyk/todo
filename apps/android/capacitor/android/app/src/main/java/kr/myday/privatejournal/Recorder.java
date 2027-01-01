@@ -146,7 +146,7 @@ public final class Recorder extends Service implements android.location.Location
     private void foreground(){
         createChannel(this);
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentIntent(open).setOngoing(true);
+        Notification.Builder b=new Notification.Builder(this,CHANNEL).setOnlyAlertOnce(true).setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentIntent(open).setOngoing(true);
         if(meeting)b.setContentTitle("회의 녹음 중 · 하루 녹음 일시정지");
         else if(rec!=null)b.setContentTitle(manual?"정리노트 · 녹음 중":"정리노트 · 예약 녹음 중").setContentText("녹음은 폰에만 저장돼요.").setUsesChronometer(true).setWhen(startedAt)
             .addAction(new Notification.Action.Builder(null,"녹음 중지",PendingIntent.getService(this,2,new Intent(this,Recorder.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)).build());
@@ -197,6 +197,6 @@ public final class Recorder extends Service implements android.location.Location
         for(Entry e:store.list(null))if(e.kind.equals("녹음")&&!e.star&&e.end<cutoff&&!(startedAt>0&&e.end==e.time)){store.remove(e.id);Backup.removePhotoIfUnused(c,store,e.photo);removed++;}
         return removed;
     }
-    @Override public void onDestroy(){running=null;track(false);finish();startedAt=0;armed=false;cancelAlarm();super.onDestroy();}
+    @Override public void onDestroy(){running=null;track(false);finish();startedAt=0;armed=false;cancelAlarm();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
     @Override public IBinder onBind(Intent i){return null;}
 }

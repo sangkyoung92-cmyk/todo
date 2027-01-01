@@ -141,13 +141,13 @@ export function view(state,u){
 const dayTool=(id,label,active=false)=>btn('haru',label,id,active?'capturing':'')
 export function shortcuts(feed){
   return '<div class="journal-quick">'+btn('showDay','시간순 보기 '+icon('next'))+
-    (feed?.day?btn('mood',esc(feed.mood||'마음 남기기'))+dayTool('audio',feed.recording?'녹음 중':'녹음',feed.recording):'')+'</div>'
+    (feed?.day?btn('mood',esc(feed.mood||'마음 남기기'))+dayTool('audio',feed.recording?'녹음 중':'녹음',feed.recording)+dayTool('video',feed.video?'촬영 중':'영상 촬영',feed.video):'')+'</div>'
 }
 
 export function dayPanel(rows,u,feed,native){
   const items=dayItems(rows,u.day,feed)
   const available=native&&feed?.day===u.day
-  const mood=available?btn('mood',esc(feed.mood||'마음 남기기'),'','mood'):''
+  const video=available&&!feed.video?btn('haru','영상 촬영','video','soft'):''
   const actions=native&&!feed?.login?dayTool('settings',icon('settings')+' 설정'):''
   const status=feed?.login?btn('account','로그인하고 기기 기록 연결','','soft'):feed?.locked?dayTool('device','기기 기록 잠금 해제'):
     feed?.error?btn('retryFeed','기기 기록 다시 불러오기'):
@@ -183,7 +183,7 @@ export function dayPanel(rows,u,feed,native){
   const active=controls.length||live?'<div class="capture-actions'+(capture?.active||live?' ongoing':'')+'">'+controls.join('')+
     (feed?.recording?dayTool('audio','녹음 중',true):'')+(feed?.video?dayTool('video','촬영 중',true):'')+
     (feed?.location?dayTool('places','위치 기록 중',true):'')+'</div>':''
-  return active+status+'<section class="card day-list"><div class="line"><h2>시간순</h2>'+mood+actions+'</div>'+
+  return active+status+'<section class="card day-list"><div class="line"><h2>시간순</h2>'+video+actions+'</div>'+
     (timeline||'<div class="blank">아래 입력창에서 첫 기록을 남겨 보세요.</div>')+share+'</section>'+tasks+
     (more.length?'<details><summary>자동 기록 관리</summary>'+more.join('')+'</details>':'')+bottom
 }

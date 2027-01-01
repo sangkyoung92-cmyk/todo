@@ -54,7 +54,7 @@ public final class VideoRecorder extends Service {
     private Notification notification(){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop=PendingIntent.getService(this,0,new Intent(this,VideoRecorder.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder builder=new Notification.Builder(this,CHANNEL)
+        Notification.Builder builder=new Notification.Builder(this,CHANNEL).setOnlyAlertOnce(true)
             .setSmallIcon(android.R.drawable.ic_menu_camera).setContentIntent(open).setOngoing(true)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentTitle(startedAt==0?"정리노트 · 촬영 준비 중":"정리노트 · 영상 촬영 중")
@@ -161,6 +161,6 @@ public final class VideoRecorder extends Service {
         active=false;
     }
 
-    @Override public void onDestroy(){saveAndClose(null);super.onDestroy();}
+    @Override public void onDestroy(){saveAndClose(null);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
     @Override public IBinder onBind(Intent intent){return null;}
 }

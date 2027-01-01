@@ -45,6 +45,9 @@ test('기록 탭에서 일정, 휴대폰 기록, 노트를 시간순으로 함�
   const u={day,area:'all',tab:'timeline'}
   const html=dayPanel(rows,u,feed,true)
   assert.match(html,/회의 녹음/)
+  assert.match(html,/data-id="video"[^>]*>영상 촬영/)
+  assert.match(dayPanel(rows,u,{...feed,video:true},true),/data-id="video"[^>]*>촬영 중/)
+  assert.doesNotMatch(dayPanel(rows,u,{locked:true},true),/data-id="video"/)
   assert.doesNotMatch(html,/어제 메모/)
   assert.doesNotMatch(dayText(rows,day,feed),/검토 회의/)
   assert.doesNotMatch(dayPanel(rows,u,{locked:true},true),/회의 녹음|publishDay/)
