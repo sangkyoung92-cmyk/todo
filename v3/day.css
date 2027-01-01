@@ -67,4 +67,17 @@
 }
 
 .journal-quick button{padding-inline:5px}
-.journal-quick [data-id=video]{font-weight:600;color:var(--navy)}
+.journal-quick [data-a=log-settings]{font-weight:600;color:var(--navy)}
+
+.capture-row{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:10px 0}
+.capture-row label{flex:1;display:flex;align-items:center;gap:12px;font-weight:600;margin:0}
+.capture-row input{width:22px;height:22px;min-height:22px;flex:none;accent-color:var(--navy)}
+.capture-row small{font-weight:400;line-height:1.45}
+.capture-row button{min-width:64px}
+#captureSheet>.primary{width:100%}
+#captureSheet summary{padding:14px 0;font-weight:600}
+#captureSheet details{margin-top:8px;border-top:1px solid var(--line)}
+#captureSheet details small{margin:6px 0 12px}
+#captureSheet .pair input{min-width:0;padding:6px}
+
+.recording-modes{flex-basis:100%;text-align:center}

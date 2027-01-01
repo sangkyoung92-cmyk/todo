@@ -32,7 +32,7 @@ public final class VideoRecorder extends Service {
     private File pending;
     private boolean closing;
 
-    static File directory(Context context){return new File(JournalSession.directory(context),"videos");}
+    public static File directory(Context context){return new File(JournalSession.directory(context),"videos");}
 
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(!JournalSession.active(this)){stopSelf();return START_NOT_STICKY;}

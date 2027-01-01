@@ -532,7 +532,7 @@ public final class MainActivity extends Activity {
     }
 
     private void toggleVideo(){
-        if(com.sangkyoung.todo.companion.DayService.uses("photo")){
+        if(com.sangkyoung.todo.companion.DayService.uses("photo")||com.sangkyoung.todo.companion.DayService.uses("video")){
             toast("자동 기록에서 사용 중이에요. 먼저 종료해 주세요.");return;
         }
         Intent video=new Intent(this,VideoRecorder.class);

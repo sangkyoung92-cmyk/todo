@@ -1,3 +1,4 @@
+import {captureSheet} from '../day.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {dayPanel,view} from '../views.mjs'
@@ -45,7 +46,7 @@ test('기록 탭에서 일정, 휴대폰 기록, 노트를 시간순으로 함�
   const u={day,area:'all',tab:'timeline'}
   const html=dayPanel(rows,u,feed,true)
   assert.match(html,/회의 녹음/)
-  assert.match(html,/data-id="video"[^>]*>영상 촬영/)
+  assert.doesNotMatch(html,/data-id="video"/)
   assert.match(dayPanel(rows,u,{...feed,video:true},true),/data-id="video"[^>]*>촬영 중/)
   assert.doesNotMatch(dayPanel(rows,u,{locked:true},true),/data-id="video"/)
   assert.doesNotMatch(html,/어제 메모/)
@@ -54,4 +55,14 @@ test('기록 탭에서 일정, 휴대폰 기록, 노트를 시간순으로 함�
   assert.doesNotMatch(dayPanel(rows,{...u,day:'2027-01-02'},feed,true),/회의 녹음/)
   assert.match(view(empty(),u),/id="dayFeed"/)
   assert.match(view(empty(),{...u,archive:true}),/아직 기록이 없어요/)
+})
+
+test('기록 시작에서 영상 포함 네 종류를 따로 조절하고 예약한다',()=>{
+ const sheet=captureSheet({modes:'voice video ',scheduled:'photo ',from:'23:00',to:'07:00'},{video:true})
+ assert.equal(sheet.match(/id="take-/g).length,4)
+ assert.match(sheet,/id="take-video" checked/)
+ assert.match(sheet,/data-a="log-remove" data-id="video"/)
+ assert.match(sheet,/data-a="log-one" data-id="place"/)
+ assert.match(sheet,/23:00 ~ 07:00/)
+ assert.match(sheet,/선택한 항목 함께 시작/)
 })

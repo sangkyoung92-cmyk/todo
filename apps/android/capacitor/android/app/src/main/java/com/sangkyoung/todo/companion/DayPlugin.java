@@ -39,6 +39,9 @@ public class DayPlugin extends Plugin {
             if(s.owner.equals(DayService.owner)){
                 result.put("paused",DayService.paused);
                 result.put("modes",DayService.modes);
+                result.put("scheduled",DayService.scheduled);
+                result.put("from",DayService.from);
+                result.put("to",DayService.to);
             }
             c.resolve(result);
         }catch(Exception e){c.reject("기록을 불러올 수 없어요");}
@@ -47,13 +50,13 @@ public class DayPlugin extends Plugin {
         if(Build.VERSION.SDK_INT<33){c.reject("Android 13 이상이 필요해요");return;}
         List<String> p=new ArrayList<>();
         for(String a:new String[]{"notice","voice","photo","place"})
-            if((a.equals("notice")||c.getBoolean(a,false)) && getPermissionState(a)!=PermissionState.GRANTED)p.add(a);
+            if((a.equals("notice")||c.getBoolean(a,false)||(a.equals("photo")&&c.getBoolean("video",false))) && getPermissionState(a)!=PermissionState.GRANTED)p.add(a);
         if(p.isEmpty())ready(c);
         else requestPermissionForAliases(p.toArray(new String[0]),c,"ready");
     }
     @PermissionCallback private void ready(PluginCall c){
         try {
-            if(DayService.owner!=null){c.reject("이미 기록 중이에요");return;}
+            if(DayService.owner!=null&&!DayService.owner.equals(store(c).owner)){c.reject("다른 계정에서 기록 중이에요");return;}
             if(!getContext().getSystemService(NotificationManager.class).areNotificationsEnabled()){
                 c.reject("중지 버튼을 표시하려면 알림을 허용하세요");return;
             }
@@ -61,28 +64,33 @@ public class DayPlugin extends Plugin {
                 c.reject("하루 잠금이 켜져 있어요. 설정에서 잠금을 해제해 주세요.");return;
             }
             if((c.getBoolean("voice",false)&&(kr.myday.privatejournal.Recorder.startedAt>0||kr.myday.privatejournal.Recorder.armed))
-                ||(c.getBoolean("photo",false)&&kr.myday.privatejournal.VideoRecorder.active)
+                ||((c.getBoolean("photo",false)||c.getBoolean("video",false))&&kr.myday.privatejournal.VideoRecorder.active)
                 ||(c.getBoolean("place",false)&&kr.myday.privatejournal.LocationRecorder.active)){
                 c.reject("사용 중인 녹음·영상·위치 기록을 종료한 후 다시 시도해 주세요.");return;
             }
             String modes="";
-            for(String a:new String[]{"voice","photo","place"})if(c.getBoolean(a,false)){
-                if(getPermissionState(a)!=PermissionState.GRANTED){
+            for(String a:CapturePlan.KEYS)if(c.getBoolean(a,false)){
+                if(getPermissionState(a.equals("video")?"photo":a)!=PermissionState.GRANTED){
                     c.reject("선택한 권한을 허용하거나 해당 항목을 꺼 주세요. 위치는 정확한 위치가 필요해요");return;
                 }
                 modes+=a+" ";
             }
             if(modes.isEmpty()){c.reject("기록할 항목을 선택하세요");return;}
-            getContext().startForegroundService(new Intent(getContext(),DayService.class)
-                .putExtra("uid",store(c).owner).putExtra("modes",modes));
+            Intent intent=new Intent(getContext(),DayService.class).putExtra("uid",store(c).owner).putExtra("modes",modes);
+            if(c.getBoolean("schedule",false)){
+                String from=c.getString("from",""),to=c.getString("to","");
+                if(java.time.LocalTime.parse(from).equals(java.time.LocalTime.parse(to))){c.reject("시작과 종료 시간을 다르게 설정하세요");return;}
+                intent.putExtra("from",from).putExtra("to",to);
+            }
+            getContext().startForegroundService(intent);
             c.resolve();
         }catch(Exception e){c.reject("앱을 열고 다시 시작해 주세요");}
     }
     @PluginMethod public void control(PluginCall c){
         if(!kr.myday.privatejournal.JournalSession.current().equals(c.getString("uid",""))){c.reject("계정을 확인하세요");return;}
         String cmd=c.getString("cmd","");
-        if(store(c).owner.equals(DayService.owner)&&Arrays.asList("pause","resume","stop").contains(cmd))
-            getContext().startService(new Intent(getContext(),DayService.class).setAction(cmd));
+        if(store(c).owner.equals(DayService.owner)&&Arrays.asList("pause","resume","stop","unschedule","remove").contains(cmd))
+            getContext().startService(new Intent(getContext(),DayService.class).setAction(cmd).putExtra("key",c.getString("key","")));
         c.resolve();
     }
     @PluginMethod public void namePlace(PluginCall c){

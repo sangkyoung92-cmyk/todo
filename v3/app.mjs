@@ -1,4 +1,4 @@
-import {captureAction,captureStatus,stopDay,checkMic,uploadPending} from './day.mjs'
+import {rememberChecks,captureAction,captureStatus,stopDay,checkMic,uploadPending} from './day.mjs'
 import {today,shift} from './backend/model.mjs'
 import {resume,read,save,api,scope,connect,leave,newer} from './data.mjs'
 import {dayText,haruDraft,scheduleRows} from './haru.mjs'
@@ -178,7 +178,7 @@ async function act(a,id){
  }
  if(a==='attach'){
    const media=feed?.day===u.day
-     ?'<div class="journal-tools">'+[['photos','사진'],['video','영상'],['audio','녹음'],['places','위치']].map(([key,label])=>btn('haru',label,key)).join('')+btn('mood','기분')+'</div><p>사진·영상·녹음 원본은 이 기기에만 저장돼요.</p>'
+     ?'<div class="journal-tools">'+[['photos','사진'],['audio','녹음'],['places','위치']].map(([key,label])=>btn('haru',label,key)).join('')+btn('mood','기분')+btn('log-settings','기록 시작')+'</div><p>사진·영상·녹음 원본은 이 기기에만 저장돼요.</p>'
      :hasHaru()?btn(feed?.login?'account':'showDay','기기 기록 연결','','soft'):''
    return show(frame('추가하기',btn('detail','할 일 상세','task','soft')+btn('detail','메모 · 비공개 설정','record','soft')+media))
  }
@@ -264,7 +264,7 @@ async function act(a,id){
  if(a==='undo')return commit({action:'undo'})
  if(a==='history')return history()
  if(a==='search')return search()
- if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<small>정리노트 3.1.4</small><a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
+ if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<small>정리노트 3.1.5</small><a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
  if(a==='login'||a==='existing'||a==='logout'){
    await stopDay()
    state=await (a==='logout'?leave():connect(undefined,undefined,a==='existing'))
@@ -311,6 +311,7 @@ document.onclick=e=>{
  if(b)safely(()=>act(b.dataset.a,b.dataset.id))
 }
 document.addEventListener('change',e=>{
+ if(e.target.id?.startsWith('take-'))rememberChecks()
  if(e.target.id==='projects')safely(()=>act('project',e.target.value))
  if(e.target.name==='kind'){
    const input=$('quick').elements.title,memo=e.target.value!=='task'
@@ -381,7 +382,7 @@ setInterval(async()=>{
  if(!feed?.capture?.active||document.hidden||dialog.open)return
  const status=await captureStatus(u.day).catch(()=>null)
  if(status&&!status.active){await loadFeed();safely(shareDay)}
- else if(status&&feed?.capture&&(status.paused!==feed.capture.paused||status.items.length!==feed.capture.items.length))loadFeed()
+ else if(status&&feed?.capture&&(status.modes!==feed.capture.modes||status.paused!==feed.capture.paused||status.items.length!==feed.capture.items.length))loadFeed()
 },5000)
 async function sync(){
  if(!state||document.hidden||saving||dirty||dialog.open||document.activeElement?.matches('input,textarea'))return

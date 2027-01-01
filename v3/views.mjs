@@ -141,14 +141,13 @@ export function view(state,u){
 const dayTool=(id,label,active=false)=>btn('haru',label,id,active?'capturing':'')
 export function shortcuts(feed){
   return '<div class="journal-quick">'+btn('showDay','시간순 보기 '+icon('next'))+
-    (feed?.day?btn('mood',esc(feed.mood||'마음 남기기'))+dayTool('audio',feed.recording?'녹음 중':'녹음',feed.recording)+dayTool('video',feed.video?'촬영 중':'영상 촬영',feed.video):'')+'</div>'
+    (feed?.day?btn('mood',esc(feed.mood||'마음 남기기'))+btn('log-settings',feed.capture?.active?'기록 관리':'기록 시작','','soft'):'')+'</div>'
 }
 
 export function dayPanel(rows,u,feed,native){
   const items=dayItems(rows,u.day,feed)
   const available=native&&feed?.day===u.day
-  const video=available&&!feed.video?btn('haru','영상 촬영','video','soft'):''
-  const actions=native&&!feed?.login?dayTool('settings',icon('settings')+' 설정'):''
+  const actions=available?btn('log-timer',icon('settings')+' 자동 기록 시간'):''
   const status=feed?.login?btn('account','로그인하고 기기 기록 연결','','soft'):feed?.locked?dayTool('device','기기 기록 잠금 해제'):
     feed?.error?btn('retryFeed','기기 기록 다시 불러오기'):
     native&&!feed?'<small role="status">기기 기록 불러오는 중…</small>':''
@@ -167,11 +166,14 @@ export function dayPanel(rows,u,feed,native){
   const controls=[],more=[]
   if(capture){
     if(capture.active){
-      controls.push('<small>'+(capture.paused?'일시정지 중':'자동 기록 중')+'</small>')
+      const names=Object.entries({voice:'녹음',video:'영상',photo:'사진',place:'위치'})
+        .filter(([key])=>capture.modes?.includes(key)).map(([,name])=>name)
+      if(names.length)controls.push('<small class="recording-modes">'+names.join(' · ')+(capture.paused?' 일시정지':' 기록 중')+'</small>')
+      controls.push(btn('log-settings',capture.paused?'일시정지 중':capture.modes?'기록 관리':'예약 대기','','primary'))
       controls.push(btn(capture.paused?'log-resume':'log-pause',capture.paused?'계속':'일시정지','','soft'))
-      controls.push(btn('log-stop','종료','','danger'))
-    }else if(available&&u.day===today()){
-      controls.push(btn('log-settings','자동 기록 시작','','primary'))
+      controls.push(btn('log-stop','전체 종료','','danger'))
+    }else if(available){
+      controls.push(btn('log-settings','기록 시작','','primary'))
     }
     if(capture.pending)more.push(btn('log-cancel','집계 공유 취소'))
     if(available&&capture.items.length){
@@ -183,7 +185,7 @@ export function dayPanel(rows,u,feed,native){
   const active=controls.length||live?'<div class="capture-actions'+(capture?.active||live?' ongoing':'')+'">'+controls.join('')+
     (feed?.recording?dayTool('audio','녹음 중',true):'')+(feed?.video?dayTool('video','촬영 중',true):'')+
     (feed?.location?dayTool('places','위치 기록 중',true):'')+'</div>':''
-  return active+status+'<section class="card day-list"><div class="line"><h2>시간순</h2>'+video+actions+'</div>'+
+  return active+status+'<section class="card day-list"><div class="line"><h2>시간순</h2>'+actions+'</div>'+
     (timeline||'<div class="blank">아래 입력창에서 첫 기록을 남겨 보세요.</div>')+share+'</section>'+tasks+
     (more.length?'<details><summary>자동 기록 관리</summary>'+more.join('')+'</details>':'')+bottom
 }
