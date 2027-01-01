@@ -1,0 +1,15 @@
+.trash{color:#757987;padding:0;flex:0 0 44px;order:5}
+.trash:hover,.trash:focus-visible{color:var(--wine);background:#f8e6e7}
+.event .trash{min-height:32px;flex-basis:26px}
+.event .trash svg{width:15px}
+
+.capture-actions,.source{display:flex;align-items:center;gap:8px}
+.capture-actions{margin-top:12px;flex-wrap:wrap}
+.capture-actions button{font-size:14px;flex:auto}
+.source{padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.source input{width:22px;height:22px;flex:none}
+.consent{font-size:14px;margin:14px 0;color:var(--wine)}
+@media(max-width:760px){
+ .month .event .trash{display:none}
+ .grid:not(.month) .event .trash{min-height:44px;flex-basis:44px}
+}

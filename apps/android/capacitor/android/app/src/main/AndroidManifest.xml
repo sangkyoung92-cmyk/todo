@@ -53,6 +53,8 @@
         <service android:name="kr.myday.privatejournal.Nightly" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
 
+        <service android:name=".DayService" android:exported="false"
+            android:foregroundServiceType="location|microphone|camera" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

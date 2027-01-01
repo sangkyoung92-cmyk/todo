@@ -5,6 +5,6 @@ const config=JSON.parse(readFileSync('capacitor.config.json','utf8'))
 config.includePlugins=[]
 writeFileSync('capacitor.config.json',JSON.stringify(config))
 const main='android/app/src/main/java/com/sangkyoung/todo/companion/MainActivity.java'
-writeFileSync(main,readFileSync(main,'utf8').replace(/^.*(?:io\.capawesome|registerPlugin).*$/gm,''))
+writeFileSync(main,readFileSync(main,'utf8').replace(/^.*(?:io\.capawesome|registerPlugin\(Firebase).*$/gm,''))
 const strings='android/app/src/main/res/values/strings.xml'
 writeFileSync(strings,readFileSync(strings,'utf8').replaceAll('정리노트','정리노트 3 테스트'))

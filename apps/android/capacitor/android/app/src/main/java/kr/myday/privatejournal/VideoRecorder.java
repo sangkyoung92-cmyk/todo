@@ -21,7 +21,7 @@ public final class VideoRecorder extends Service {
     static final String STOP="stop";
     private static final String CHANNEL="video";
     private static final int NOTIFICATION=9;
-    static boolean active;
+    public static volatile boolean active;
     static long startedAt;
     private MediaRecorder recorder;
     private CameraDevice camera;

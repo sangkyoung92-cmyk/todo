@@ -1,3 +1,4 @@
+import {captureAction,captureStatus,stopDay,checkMic,uploadPending} from './day.mjs'
 import {today,shift} from './backend/model.mjs'
 import {resume,read,save,api,scope,connect,leave,newer} from './data.mjs'
 import {dayText,haruDraft,scheduleRows} from './haru.mjs'
@@ -32,6 +33,7 @@ async function loadFeed(mood){
  if(uid==='practice'){feed={login:true};paintFeed();return}
  try{
    const latest=await haruCall('feed',mood?{mood}:{})
+   latest.capture=await captureStatus(day)
    if(request!==feedRequest||uid!==scope()||day!==u.day||document.hidden)return
    feed=latest
  }catch(e){
@@ -114,6 +116,7 @@ async function flush(){
  $('saved').textContent=body.trim()||box.id==='body'?'저장됨':''
 }
 async function commit(c){
+ const removing=c.action==='delete'&&find(c.id)?.type==='slot'?find(c.id):null
  await write(c)
  if(c.action==='create'){
    const id=state.history[0].target
@@ -124,7 +127,7 @@ async function commit(c){
  }
  close()
  draw()
- say(state.history[0].label,c.action!=='undo'&&state.history[0].before?state.version:'')
+ say(removing?removing.date.slice(5).replace('-','/')+' 일정만 삭제했어요':state.history[0].label,c.action!=='undo'&&state.history[0].before?state.version:'')
 }
 function edit(type,id='',seed={}){
  editing={type,id,seed}
@@ -154,6 +157,12 @@ async function act(a,id){
  }
  await flush()
  const r=find(id)
+ if(a.startsWith('log-')){
+   await captureAction(a.slice(4),id,{day:u.day,rows:state.rows,status:feed?.capture,show,close,edit,refresh:loadFeed})
+   if(a==='log-stop')await shareDay()
+   return
+ }
+ if(a==='trash'&&r?.type==='slot')return commit({action:'delete',id})
  if(a==='edit')return edit(r.type,id,r)
  if(a==='dayMode'||a==='showDay'){
    u.tab='timeline'
@@ -186,8 +195,11 @@ async function act(a,id){
  if(a==='meeting'){
    const {openMeeting}=await import('./meetings.mjs')
    const uid=scope()
-   const pauseDay=active=>uid!=='practice'&&window.Capacitor?.isPluginAvailable?.('Haru')
-     ?window.Capacitor.nativePromise('Haru','meeting',{uid,active}):undefined
+   const pauseDay=async active=>{
+     if(uid==='practice'||!hasHaru())return
+     if(active)await checkMic()
+     await window.Capacitor.nativePromise('Haru','meeting',{uid,active})
+   }
    return openMeeting({pauseDay,project:find(u.project),dialog,show,close,saveNote:async data=>{
      await write({action:'create',type:'note',data})
      u.note=state.history[0].target
@@ -230,8 +242,9 @@ async function act(a,id){
  if(a==='undo')return commit({action:'undo'})
  if(a==='history')return history()
  if(a==='search')return search()
- if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
+ if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<small>정리노트 3.1.1</small><a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
  if(a==='login'||a==='existing'||a==='logout'){
+   await stopDay()
    state=await (a==='logout'?leave():connect(undefined,undefined,a==='existing'))
    Object.assign(u,{tab:'today',area:'all',project:null,note:null})
  }
@@ -282,6 +295,7 @@ document.onsubmit=e=>{
    await flush()
    if(f.id==='jump'){u.day=f.elements.day.value;close();draw();return}
    if(f.id==='emailLogin'){
+     await stopDay()
      state=await connect(f.elements.email.value,f.elements.password.value)
      Object.assign(u,{tab:'today',area:'all',project:null,note:null})
      close()
@@ -312,6 +326,27 @@ document.ondrop=e=>{
    safely(()=>commit({action:'update',id,data:{date}}))
  }
 }
+let sharing=false
+async function shareDay(){
+ if(!state||sharing||dirty||saving||dialog.open||document.hidden||document.activeElement?.matches('input,textarea'))return
+ sharing=true
+ const before=state
+ try{
+   await uploadPending(before.rows,async command=>{
+     if(before!==state||dirty||saving||dialog.open||document.activeElement?.matches('input,textarea'))throw Error('집계 공유 대기 중')
+     await commit(command)
+     say('하루 집계를 공유했어요')
+   })
+ }finally{sharing=false}
+}
+document.addEventListener('visibilitychange',()=>safely(shareDay))
+setInterval(()=>safely(shareDay),20000)
+setInterval(async()=>{
+ if(!feed?.capture?.active||document.hidden||dialog.open)return
+ const status=await captureStatus(u.day).catch(()=>null)
+ if(status&&!status.active){await loadFeed();safely(shareDay)}
+ else if(status&&feed?.capture&&(status.paused!==feed.capture.paused||status.items.length!==feed.capture.items.length))loadFeed()
+},5000)
 async function sync(){
  if(!state||document.hidden||saving||dirty||dialog.open||document.activeElement?.matches('input,textarea'))return
  const old=state
@@ -334,7 +369,7 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{if(!document.hidden&&!dialog.open&&$('dayFeed'))loadFeed()},60000)
 setInterval(()=>safely(sync),30000)
 safely(async()=>{
- try{state=api?await resume():await read();draw()}
+ try{state=api?await resume():await read();draw();safely(shareDay)}
  catch(e){
    $('root').textContent='계정 연결에 실패했습니다. '
    const retry=document.createElement('button')

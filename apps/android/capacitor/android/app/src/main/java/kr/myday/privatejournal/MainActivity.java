@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
         // Re-lock after 30 s away; permission dialogs and pickers shorter than that do not ask again.
         if(lockOn()&&stoppedAt>0&&android.os.SystemClock.elapsedRealtime()-stoppedAt>30000)unlocked=false;stoppedAt=0;
         // Re-arm scheduled recording while the app is visible; Android only allows starting the microphone from the foreground.
-        if(Recorder.scheduleOn(this)&&!Recorder.armed&&granted(Manifest.permission.RECORD_AUDIO))try{startForegroundService(new Intent(this,Recorder.class).setAction("arm"));}catch(Exception ignored){}
+        if(!com.sangkyoung.todo.companion.DayService.uses("voice")&&Recorder.scheduleOn(this)&&!Recorder.armed&&granted(Manifest.permission.RECORD_AUDIO))try{startForegroundService(new Intent(this,Recorder.class).setAction("arm"));}catch(Exception ignored){}
         if(store!=null&&!busy){try{Recorder.prune(this,store);}catch(Exception ignored){}render();}}
     @Override public void onPause(){player.stop();if(videoDialog!=null)videoDialog.dismiss();ticker.removeCallbacksAndMessages(null);super.onPause();}
     @Override public void onDestroy(){player.stop();worker.shutdown();thumbs.shutdownNow();super.onDestroy();}
@@ -186,6 +186,9 @@ public final class MainActivity extends Activity {
     private void askPhotos(){dialog().setTitle("사진 정보 이용 안내").setMessage("정리노트는 사진의 촬영 시각을 읽어 그날의 순간을 타임라인에 놓아요.\n\n사진은 기기에 두고 촬영 시간만 정리에 사용해요.")
         .setNegativeButton("취소",null).setPositiveButton("계속",(d,w)->permission(new String[]{Manifest.permission.READ_MEDIA_IMAGES,Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED},this::render)).show();}
     private void locationAction(){
+        if(com.sangkyoung.todo.companion.DayService.uses("place")){
+            toast("자동 기록에서 사용 중이에요. 먼저 종료해 주세요.");return;
+        }
         if(LocationRecorder.active){stopService(new Intent(this,LocationRecorder.class));new Handler(Looper.getMainLooper()).postDelayed(this::render,200);return;}
         dialog().setTitle("위치 기록을 시작할까요?").setMessage("머문 곳과 오간 길을 폰에만 저장해요. 상단 알림에서 언제든 중지할 수 있어요. 배터리를 더 사용할 수 있어요.").setNegativeButton("취소",null)
             .setPositiveButton("시작",(d,w)->permission(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},()->{
@@ -495,6 +498,9 @@ public final class MainActivity extends Activity {
         if(on)ticker.post(new Runnable(){public void run(){if(Recorder.startedAt==0){render();return;}main.setText(elapsed(System.currentTimeMillis()-Recorder.startedAt));ticker.postDelayed(this,1000);}});
     }
     private void toggleRecording(){
+        if(com.sangkyoung.todo.companion.DayService.uses("voice")){
+            toast("자동 기록에서 사용 중이에요. 먼저 종료해 주세요.");return;
+        }
         if(Recorder.startedAt>0){startService(new Intent(this,Recorder.class).setAction("stop"));new Handler(Looper.getMainLooper()).postDelayed(this::render,400);return;}
         Runnable start=()->permission(new String[]{Manifest.permission.RECORD_AUDIO},()->{
             Runnable go=()->{try{startForegroundService(new Intent(this,Recorder.class));new Handler(Looper.getMainLooper()).postDelayed(this::render,400);}catch(Exception e){error(e);}};
@@ -526,6 +532,9 @@ public final class MainActivity extends Activity {
     }
 
     private void toggleVideo(){
+        if(com.sangkyoung.todo.companion.DayService.uses("photo")){
+            toast("자동 기록에서 사용 중이에요. 먼저 종료해 주세요.");return;
+        }
         Intent video=new Intent(this,VideoRecorder.class);
         if(VideoRecorder.active){startService(video.setAction(VideoRecorder.STOP));return;}
         Runnable start=()->permission(new String[]{Manifest.permission.CAMERA,Manifest.permission.POST_NOTIFICATIONS},()->{

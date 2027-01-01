@@ -47,6 +47,13 @@ export function dayItems(rows,day,feed,area='all'){
   }
   const targets={'사진':'photos','영상':'video','녹음':'recordings','위치':'places'}
   if(feed?.day===day){
+    const labels={voice:'녹음',photo:'사진',place:'위치',error:'확인 필요'}
+    for(const x of feed.capture?.items||[]){
+      if(!labels[x.type])continue
+      const place=x.type==='place'
+      items.push({time:x.time,title:place&&!x.coords?'위치 이름 지정':x.label,kind:labels[x.type],
+        action:place?'log-name':x.key?'log-play':'retryFeed',id:place?x.coords||x.label:x.key,local:true})
+    }
     for(const e of feed.events){
       items.push({...e,action:'haru',id:targets[e.kind]||'timeline',local:true,
         nextDay:today(e.at)>day})

@@ -10,9 +10,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.WeakHashMap;
 
 /** Keep an activity or a running recorder bound to its original account through cleanup. */
-final class JournalSession {
+public final class JournalSession {
     private static final WeakHashMap<Context,String> sessions=new WeakHashMap<>();
-    static String current(){
+    public static String current(){
         FirebaseUser user=FirebaseAuth.getInstance().getCurrentUser();
         return user==null?"":user.getUid();
     }
@@ -39,7 +39,12 @@ final class JournalSession {
     }
     static File directory(Context c){return new File(c.getFilesDir(),scope(c));}
 
+    public static boolean locked(Context c){
+        return prefs(c.getApplicationContext(),"options").getBoolean("lock",false);
+    }
+
     static void stop(Context c){
+        c.stopService(new Intent(c,com.sangkyoung.todo.companion.DayService.class));
         Recorder.cancelMeeting();
         for(Class<?> cls:new Class<?>[]{LocationRecorder.class,Recorder.class,VideoRecorder.class,Nightly.class})
             c.stopService(new Intent(c,cls));

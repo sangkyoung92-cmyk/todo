@@ -8,6 +8,7 @@ export const short=d=>d?Number(d.slice(5,7))+'월 '+Number(d.slice(8))+'일':'�
 export const names={today:'오늘',calendar:'달력',project:'프로젝트',timeline:'기록'}
 export const statuses={todo:'할 일',doing:'진행 중',waiting:'회신 대기',paused:'보류',done:'완료'}
 const paths={
+ trash:'M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7M14 10v7',
  today:'M12 3a9 9 0 1 0 .01 0M12 7v5l3 2',
  calendar:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4',
  project:'M3 6h7l2 3h9v11H3z',
@@ -45,6 +46,7 @@ export function view(state,u){
  const top=(title,controls='',cls='')=>'<header class="top '+cls+'">'+title+controls+tools+'</header>'
  const next=list.find(x=>!x.done)
  const blank=t=>'<div class="blank">'+t+'</div>'
+ const trash=s=>btn('trash',icon('trash'),s.id,'trash',find(s.task).title+' · '+s.date+' 이 일정만 삭제')
  const rows=(arr,emptyText='아직 일정이 없어요')=>arr.map(x=>{
    const s=x.type==='slot'?x:null,t=s?find(s.task):x,p=find(t.project),done=s?s.done:t.status==='done'
    const planned=byTask.get(t.id)||[]
@@ -58,6 +60,7 @@ export function view(state,u){
     ${s?btn('edit',s.time||'종일',s.id,'time'):''}
     ${btn('tick','<span>'+(done?icon('check'):'')+'</span>',x.id,'tick',t.title+(done?' 완료 취소':' 완료'))}
     ${btn('edit','<strong>'+esc(t.title)+'</strong><small>'+(p?dot(p)+esc(p.title):t.area==='work'?'업무':'일상')+(s&&s.date!==day?' · '+short(s.date):'')+(t.owner?' · '+esc(t.owner):'')+(t.status!=='todo'&&!done?' · '+statuses[t.status]:'')+late+'</small>',x.id,'grow')}
+    ${s?trash(s):''}
     ${plan?'<div class="plan">'+plan+'</div>':''}
    </div>`
  }).join('')||blank(emptyText)
@@ -81,7 +84,7 @@ export function view(state,u){
  const record=r=>btn('edit','<small>'+short(r.date)+' · '+(r.area==='life'?'일상':'업무')+(r.private?' · 비공개':'')+(r.source?' · 자동':'')+'</small><div class="excerpt">'+esc(r.body)+'</div>',r.id,'record')
  const loose=tasks.filter(t=>!byTask.has(t.id)&&t.status!=='done')
  const ofDay=records.filter(r=>r.date===day)
- const memo=ofDay.filter(r=>!r.source&&!(r.body||'').startsWith('[하루 시간순 기록]\n')).at(-1)
+ const memo=ofDay.filter(r=>!r.source&&!r.body.startsWith('하루 요약 ·')&&!(r.body||'').startsWith('[하루 시간순 기록]\n')).at(-1)
  const rail=`<aside><section class="loose"><h2>날짜 없는 일</h2>
  ${rows(loose,'모두 날짜가 있어요')}</section>
  <section><div class="line"><h2><label for="memo">${isToday?'오늘 기록':'하루 기록'}</label></h2>${memo?.private?'<small>비공개</small>':''}<small id="saved"></small>${memo?btn('edit','설정',memo.id,'','기록 설정')+btn('newRecord',icon('plus'),'','','기록 추가'):''}</div>
@@ -95,7 +98,7 @@ export function view(state,u){
     const d=shift(base,i)
     return `<section data-drop="${d}" class="${d===day?'current':''} ${d.slice(0,7)!==day.slice(0,7)?'muted':''}">
      ${btn('day',Number(d.slice(8)),d,d===today()?'focus':'',d).replace('<button','<button data-weekday="'+days[weekday(d)]+'"')}
-     ${at(d).map(s=>`<div draggable="true" data-drag="${s.id}" class="event ${s.done?'done':''}" style="--ink:${color(find(find(s.task).project))}">${btn('tick','<span>'+(s.done?icon('check'):'')+'</span>',s.id,'tick','완료 전환 '+find(s.task).title)}${btn('edit',esc((s.time?s.time+' ':'')+find(s.task).title),s.id,'grow')}</div>`).join('')}
+     ${at(d).map(s=>`<div draggable="true" data-drag="${s.id}" class="event ${s.done?'done':''}" style="--ink:${color(find(find(s.task).project))}">${btn('tick','<span>'+(s.done?icon('check'):'')+'</span>',s.id,'tick','완료 전환 '+find(s.task).title)}${btn('edit',esc((s.time?s.time+' ':'')+find(s.task).title),s.id,'grow')}${trash(s)}</div>`).join('')}
      ${btn('addOn','＋',d,'addOn',d+' 일정 추가')}</section>`
    }).join('')
    return `${top('<h1>'+btn('datePicker',day.slice(0,4)+'년 '+Number(day.slice(5,7))+'월')+'</h1>','<div class="steps">'+step+'</div><div class="seg">'+btn('week','주간','',!u.month?'selected':'')+btn('month','월간','',u.month?'selected':'')+'</div>'+areas)}
@@ -164,8 +167,24 @@ export function dayPanel(rows,u,feed,native){
   const bottom=native&&!feed?.login?'<div class="journal-more">'+dayTool('timeline','장면 · AI 정리')+
     dayTool('reviews','돌아보기')+dayTool('history','지난 장면')+dayTool('search','기기 검색')+'</div>':''
   const share=available&&(feed.events.length||feed.mood)?btn('publishDay','기기 기록 검토 후 저장','','primary'):''
+  const capture=feed?.capture
+  const controls=[]
+  if(capture){
+    if(capture.active){
+      controls.push('<small>'+(capture.paused?'자동 기록 일시정지 중':'자동 기록 중')+'</small>')
+      controls.push(btn(capture.paused?'log-resume':'log-pause',capture.paused?'자동 기록 계속':'일시정지','','soft'))
+      controls.push(btn('log-stop','기록 종료','','danger'))
+    }else if(available&&u.day===today()){
+      controls.push(btn('log-settings','자동 기록 시작','','primary'))
+    }
+    if(capture.pending)controls.push(btn('log-cancel','집계 공유 취소'))
+    if(available&&capture.items.length){
+      controls.push(btn('log-digest','건수 요약'))
+      if(!capture.active)controls.push(btn('log-clear','자동 기록 삭제','','danger'))
+    }
+  }
   const compose=native?'<section class="card day-compose"><div class="line"><h2>하루 기록</h2>'+mood+actions+'</div>'+
-    tools+status+tasks+'</section>':''
+    tools+status+tasks+(controls.length?'<div class="capture-actions">'+controls.join('')+'</div>':'')+'</section>':''
   return compose+'<section class="card day-list"><div class="line"><h2>시간순</h2>'+
     btn('newRecord',icon('plus')+'기록','','soft')+'</div>'+
     (timeline||'<div class="blank">이날의 첫 기록을 남겨 보세요.</div>')+share+'</section>'+bottom
