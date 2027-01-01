@@ -53,7 +53,7 @@ public final class HaruPlugin extends Plugin {
             Context context=getContext().getApplicationContext();
             String mood=call.getString("mood");
             if(mood!=null){
-                if(JournalSession.prefs(context,"options").getBoolean("lock",false)
+                if(JournalSession.locked(context)
                     || !Arrays.asList(MOODS).contains(mood)){
                     call.reject("하루 기록 잠금과 마음을 확인해 주세요.");
                     return;

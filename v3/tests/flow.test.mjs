@@ -142,6 +142,7 @@ test('주간 달력의 한 줄 날짜와 공통 입력창',()=>{
    const html=view(state,{tab,day:'2026-12-31',area:'all'})
    assert.match(html,/<b>31<\/b>/)
    assert.match(html,/data-drop="2027-01-01"/)
+   if(tab==='timeline'){assert.doesNotMatch(html,/id="quick"/);continue}
    assert.equal(html.match(/id="quick"/g).length,1)
    assert.match(html,/비공개 메모/)
  }

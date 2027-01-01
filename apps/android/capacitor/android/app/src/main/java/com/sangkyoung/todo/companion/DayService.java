@@ -23,6 +23,7 @@ public class DayService extends LifecycleService implements LocationListener {
         try{update();}catch(Exception e){fail("예약 기록을 시작할 수 없어요");}
     };
     static volatile boolean paused;
+    static volatile String weekdays="1234567";
     private DayStore store;
     private final Handler clock=new Handler(Looper.getMainLooper());
     private MediaRecorder recorder;
@@ -59,7 +60,10 @@ public class DayService extends LifecycleService implements LocationListener {
                     CaptureNotice.register(this);
                 }
                 String keys=intent.getStringExtra("modes");
-                if(intent.hasExtra("from"))plan.schedule(keys,intent.getStringExtra("from"),intent.getStringExtra("to"));
+                if(intent.hasExtra("from")){
+                    weekdays=plan.weekdays=intent.getStringExtra("weekdays");
+                    plan.schedule(keys,intent.getStringExtra("from"),intent.getStringExtra("to"));
+                }
                 else plan.change(keys,"");
             }else if("remove".equals(cmd))plan.change("",intent.getStringExtra("key"));
             else if("unschedule".equals(cmd))plan.schedule("","","");

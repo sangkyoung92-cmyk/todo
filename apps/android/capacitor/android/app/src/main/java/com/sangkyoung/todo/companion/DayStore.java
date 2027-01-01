@@ -45,7 +45,11 @@ final class DayStore {
             File f=log(date);
             if(f.exists())try(BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"))){
                 String line;
-                while((line=r.readLine())!=null)try{out.put(new JSONObject(line));}catch(JSONException ignored){}
+                while((line=r.readLine())!=null)try{
+                    JSONObject row=new JSONObject(line);
+                    String key=row.optString("key");
+                    if(key.isEmpty()||media(key).isFile())out.put(row);
+                }catch(JSONException ignored){}
             }
             return out;
         }

@@ -1,8 +1,9 @@
+import {vaultInfo,leaveVault,todayStream,vaultAction,previews} from './vault.mjs'
 import {rememberChecks,captureAction,captureStatus,stopDay,checkMic,uploadPending} from './day.mjs'
 import {today,shift} from './backend/model.mjs'
 import {resume,read,save,api,scope,connect,leave,newer} from './data.mjs'
-import {dayText,haruDraft,scheduleRows} from './haru.mjs'
-import {esc,btn,icon,view,shortcuts,dayPanel} from './views.mjs'
+import {haruDraft,scheduleRows} from './haru.mjs'
+import {esc,btn,icon,view,dayPanel} from './views.mjs'
 import {frame,editor,command} from './forms.mjs'
 import {parseQuick} from './quick.mjs'
 const $=id=>document.getElementById(id)
@@ -11,7 +12,7 @@ let state,editing,dirty=false,timer,saving=false,notice,selected=''
 const dialog=$('modal')
 dialog.addEventListener('cancel',()=>{document.body.append($('toast'));editing=null})
 const find=id=>state.rows.find(r=>r.id===id)
-const field=()=>$('body')||$('memo')
+const field=()=>$('body')
 function say(msg,undo){
  clearTimeout(notice)
  const el=$('toast')
@@ -24,8 +25,12 @@ let feed,feedRequest=0,scheduled
 const hasHaru=()=>globalThis.Capacitor?.isPluginAvailable?.('Haru')
 const haruCall=(method,fields={})=>window.Capacitor.nativePromise('Haru',method,{uid:scope(),day:u.day,...fields})
 function paintFeed(){
- if($('dayShortcuts'))$('dayShortcuts').innerHTML=shortcuts(feed)
- if($('dayFeed'))$('dayFeed').innerHTML=dayPanel(state.rows,u,feed,hasHaru())
+ if($('dayShortcuts'))$('dayShortcuts').innerHTML=todayStream(state.rows,u,feed)
+ const dates=new Set(feed?.vault?.days||[])
+ document.querySelectorAll('.strip [data-a=day],.month [data-weekday]').forEach(b=>{
+   b.classList.toggle('local-day',dates.has(b.dataset.id))
+ })
+ if($('dayFeed')){ $('dayFeed').innerHTML=dayPanel(state.rows,u,feed,hasHaru()); previews(u.day) }
 }
 async function loadFeed(mood){
  const request=++feedRequest,uid=scope(),day=u.day
@@ -33,6 +38,7 @@ async function loadFeed(mood){
  if(uid==='practice'){feed={login:true};paintFeed();return}
  try{
    const latest=await haruCall('feed',mood?{mood}:{})
+   latest.vault=await vaultInfo(day,u.tab==='timeline')
    latest.capture=await captureStatus(day)
    if(request!==feedRequest||uid!==scope()||day!==u.day||document.hidden)return
    feed=latest
@@ -53,8 +59,6 @@ function draw(){
  }
  feed=null
  $('root').innerHTML=view(state,u)
- const activeNote=document.querySelector('.notes .current')
- if(activeNote)activeNote.parentElement.scrollLeft=activeNote.offsetLeft-activeNote.parentElement.offsetLeft
  paintFeed()
  loadFeed()
  selected=''
@@ -115,11 +119,6 @@ async function flush(){
    catch(e){$('saved').textContent='저장 실패';$('saved').parentElement.classList.add('failed');throw e}
    $('saved').parentElement.classList.remove('failed')
  }
- else if(body.trim()){
-   const {record,day}=box.dataset
-   await write(record?{action:'update',id:record,data:{body}}:{action:'create',type:'record',data:{body,date:day,area:u.area==='all'?'life':u.area}})
-   if(!record)box.dataset.record=state.history[0].target
- }
  if(body!==box.value)return flush()
  dirty=false
  $('saved').textContent=body.trim()||box.id==='body'?'저장됨':''
@@ -130,7 +129,7 @@ async function commit(c){
  if(c.action==='create'){
    const id=state.history[0].target
    if(c.type==='project'){u.tab='project';u.project=id;u.note=null}
-   if(c.type==='note')u.note=id
+   if(c.type==='note')Object.assign(u,{note:id,projectMode:'notes',editNote:true})
    const r=find(id)
    if(u.area!=='all'&&r?.area)u.area=r.area
  }
@@ -166,25 +165,25 @@ async function act(a,id){
  }
  await flush()
  const r=find(id)
+ if(a.startsWith('vault-'))return vaultAction(a.slice(6),id,{u,rows:state.rows,feed,show,close,draw,refresh:loadFeed,say,paint:paintFeed,edit})
+ if(a==='projectMode'){u.projectMode=id;u.editNote=false;draw();window.scrollTo(0,0);return}
  if(a.startsWith('log-')){
    await captureAction(a.slice(4),id,{day:u.day,rows:state.rows,status:feed?.capture,show,close,edit,refresh:loadFeed})
    if(a==='log-stop')await shareDay()
    return
  }
+ if(a==='goVault'){close();return act('vault-jump','summary')}
  if(a==='projectMenu')return show(frame('프로젝트 관리',btn('edit','이름 수정',id,'soft')+btn('newProject','새 프로젝트','','primary')))
  if(a==='slotMemo'){
    const task=find(r.task)
    return edit('record','',{date:r.completedAt?today(Date.parse(r.completedAt)):r.date,area:task.area,body:'['+task.title+']\n'})
  }
  if(a==='attach'){
-   const media=feed?.day===u.day
-     ?'<div class="journal-tools">'+[['photos','사진'],['audio','녹음'],['places','위치']].map(([key,label])=>btn('haru',label,key)).join('')+btn('mood','기분')+btn('log-settings','기록 시작')+'</div><p>사진·영상·녹음 원본은 이 기기에만 저장돼요.</p>'
-     :hasHaru()?btn(feed?.login?'account':'showDay','기기 기록 연결','','soft'):''
+   const media=hasHaru()?btn('goVault','기록 보관함','','soft'):''
    return show(frame('추가하기',btn('detail','할 일 상세','task','soft')+btn('detail','메모 · 비공개 설정','record','soft')+media))
  }
  if(a==='edit')return edit(r.type,id,r)
  if(a==='dayMode'||a==='showDay'){
-   u.tab='timeline'
    u.archive=id==='archive'
    draw()
    window.scrollTo(0,0)
@@ -196,13 +195,11 @@ async function act(a,id){
  }
  if(a==='pickMood'){close();return loadFeed(id)}
  if(a==='dayTask')return edit('task','',{title:feed.tasks[id],area:'life'})
- if(a==='haru'||a==='publishDay'){
+ if(a==='haru'){
    const uid=scope()
    if(uid==='practice')return act('account')
    if(dialog.open)close()
-   const result=a==='publishDay'
-     ?{type:'record',day:u.day,text:dayText(state.rows,u.day,feed)}
-     :await haruCall('open',{section:id,rows:scheduleRows(state.rows)})
+   const result=await haruCall('open',{section:id,rows:scheduleRows(state.rows)})
    if(uid!==scope())return
    if(a==='haru')await loadFeed()
    if(!result.type)return
@@ -222,10 +219,11 @@ async function act(a,id){
    }
    return openMeeting({pauseDay,project:find(u.project),dialog,show,close,saveNote:async data=>{
      await write({action:'create',type:'note',data})
-     u.note=state.history[0].target
+     Object.assign(u,{note:state.history[0].target,projectMode:'notes',editNote:true})
      draw()
    }})
  }
+ if(a==='goJournal'){document.querySelector('.dayRail')?.scrollIntoView({block:'start'});return}
  if(a==='newProject')return edit('project')
  if(a==='newNote')return edit('note')
  if(a==='newRecord')return edit('record')
@@ -264,8 +262,9 @@ async function act(a,id){
  if(a==='undo')return commit({action:'undo'})
  if(a==='history')return history()
  if(a==='search')return search()
- if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<small>정리노트 3.1.6</small><a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
+ if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<small>정리노트 3.2.0</small><a href="../index.html?legacy=1">이전 앱 열기</a>':'')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
  if(a==='login'||a==='existing'||a==='logout'){
+   await leaveVault()
    await stopDay()
    state=await (a==='logout'?leave():connect(undefined,undefined,a==='existing'))
    Object.assign(u,{tab:'today',area:'all',project:null,note:null})
@@ -273,6 +272,7 @@ async function act(a,id){
  if(a==='refresh')state=await read()
  if(a==='nav'){
    if(id==='today'&&u.tab==='today')u.day=today()
+   if(u.tab==='timeline'&&id!=='timeline'){feedRequest++;feed=null;paintFeed();await leaveVault();u.section='summary';u.tiles=false}
    u.tab=id
    u.archive=false
    window.scrollTo(0,0)
@@ -283,8 +283,11 @@ async function act(a,id){
    return
  }
  if(a==='project'||a==='openNote'){
-   Object.assign(u,{tab:'project',area:'all',project:r.project||id,note:a==='openNote'?id:null})
+   if(u.tab==='timeline')await leaveVault()
+   Object.assign(u,{tab:'project',area:'all',archive:false,project:r.project||id,note:a==='openNote'?id:null,editNote:a==='openNote',projectMode:a==='openNote'?'notes':'tasks'})
+   window.scrollTo(0,0)
  }
+ if(['day','now','prev','next','datePicker'].includes(a))u.tiles=false
  if(a==='day')u.day=id
  if(a==='now')u.day=today()
  if(a==='week'||a==='month')u.month=a==='month'
@@ -327,7 +330,8 @@ document.onsubmit=e=>{
    await flush()
    if(f.id==='jump'){u.day=f.elements.day.value;close();draw();return}
    if(f.id==='emailLogin'){
-     await stopDay()
+     await leaveVault()
+   await stopDay()
      state=await connect(f.elements.email.value,f.elements.password.value)
      Object.assign(u,{tab:'today',area:'all',project:null,note:null})
      close()
@@ -379,7 +383,7 @@ async function shareDay(){
 document.addEventListener('visibilitychange',()=>safely(shareDay))
 setInterval(()=>safely(shareDay),20000)
 setInterval(async()=>{
- if(!feed?.capture?.active||document.hidden||dialog.open)return
+ if(!feed?.capture?.active||document.hidden||dialog.open||u.tab==='timeline'&&u.section==='settings')return
  const status=await captureStatus(u.day).catch(()=>null)
  if(status&&!status.active){await loadFeed();safely(shareDay)}
  else if(status&&feed?.capture&&(status.modes!==feed.capture.modes||status.paused!==feed.capture.paused||status.items.length!==feed.capture.items.length))loadFeed()
@@ -399,11 +403,16 @@ document.addEventListener('visibilitychange',()=>{
  if(!hasHaru()||!state)return
  if(document.hidden){
    feedRequest++
+   if(u.tab==='timeline'){
+     if(dialog.open&&dialog.querySelector('#reviewText,#captureSheet'))close()
+     u.tiles=false
+     leaveVault().catch(()=>{})
+   }
    feed=null
    paintFeed()
  }else loadFeed()
 })
-setInterval(()=>{if(!document.hidden&&!dialog.open&&$('dayFeed'))loadFeed()},60000)
+setInterval(()=>{if(!document.hidden&&!dialog.open&&$('dayFeed')&&u.section!=='settings')loadFeed()},60000)
 setInterval(()=>safely(sync),30000)
 safely(async()=>{
  try{state=api?await resume():await read();draw();safely(shareDay)}

@@ -9,7 +9,7 @@ import org.json.*;
 import java.time.*;
 import java.util.*;
 
-/** Background work: transcribing finished recordings, and the daily auto-timeline / reminder. */
+/** Daily auto-timeline and reminder. */
 public final class Nightly extends JobService {
     static final int LISTEN=71,DAILY=72;
     private volatile boolean stopped;
@@ -17,14 +17,9 @@ public final class Nightly extends JobService {
 
     /** Queues transcription of recordings that have no transcript yet; no-op unless the user turned it on. */
     static void queueListen(Context c){
-        if(!options(c).getBoolean("listen",false))return;
-        JobInfo job=new JobInfo.Builder(LISTEN,new ComponentName(c,Nightly.class)).setPersisted(true)
-            .setRequiredNetworkType(options(c).getBoolean("wifiOnly",true)?JobInfo.NETWORK_TYPE_UNMETERED:JobInfo.NETWORK_TYPE_ANY)
-            .setBackoffCriteria(5*60000L,JobInfo.BACKOFF_POLICY_EXPONENTIAL).build();
-        // A scheduling failure must not take the app down at launch; surface it instead.
-        try{c.getSystemService(JobScheduler.class).schedule(job);}catch(RuntimeException e){options(c).edit().putString("listenError","받아쓰기 예약 실패: "+e.getMessage()).apply();}
+        c.getSystemService(JobScheduler.class).cancel(LISTEN);
+        options(c).edit().putBoolean("listen",false).apply();
     }
-    /** (Re)arms the daily job at the chosen hour, or cancels it when both auto-timeline and reminder are off. */
     static void scheduleDaily(Context c){
         JobScheduler js=c.getSystemService(JobScheduler.class);SharedPreferences o=options(c);
         if(!o.getBoolean("autoTimeline",false)&&!o.getBoolean("reminder",false)){js.cancel(DAILY);return;}
@@ -38,7 +33,7 @@ public final class Nightly extends JobService {
         if(!JournalSession.active(this))return false;
         stopped=false;
         new Thread(()->{boolean retry=false;
-            try{if(params.getJobId()==LISTEN)retry=listenAll(this,()->stopped);else daily();}catch(Exception e){retry=params.getJobId()==LISTEN;}
+            try{if(params.getJobId()!=LISTEN)daily();}catch(Exception e){retry=params.getJobId()==LISTEN;}
             jobFinished(params,retry&&!stopped);
         },"oroti-"+params.getJobId()).start();
         return true;
@@ -47,20 +42,6 @@ public final class Nightly extends JobService {
 
     interface Stop{boolean now();}
     /** Transcribes pending recordings one by one. Returns true when a transient failure should retry later. */
-    static boolean listenAll(Context c,Stop stop) throws Exception{
-        String key=KeyVault.get(c);if(key.isBlank()||!options(c).getBoolean("listen",false))return false;
-        String model=options(c).getString("listenModel",Gemini.LISTEN_MODEL);boolean retry=false;
-        try(Store store=new Store(c)){
-            for(Entry e:store.list(null)){
-                if(stop.now())return true;
-                if(!e.kind.equals("녹음")||!e.text.isEmpty()||e.end==e.time)continue;
-                String fails="listenFail-"+e.id;int failed=options(c).getInt(fails,0);if(failed>=3)continue;
-                try{JSONObject r=Gemini.listen(c,key,model,Backup.photo(c,e.photo),places(c,store,e),e.end-e.time);apply(e,r);store.save(e);options(c).edit().remove(fails).apply();}
-                catch(Exception x){options(c).edit().putInt(fails,failed+1).putString("listenError",String.valueOf(x.getMessage())).apply();retry=true;}
-            }
-        }
-        return retry;
-    }
     static String places(Context c,Store store,Entry rec) throws Exception{
         StringBuilder names=new StringBuilder();
         for(Entry place:Daybook.stays(store.range(rec.time-5*60000,rec.end+60000))){
@@ -95,7 +76,7 @@ public final class Nightly extends JobService {
         if(o.getBoolean("autoTimeline",false)){
             try(Store store=new Store(this)){
                 if(Daybook.hasAi(store,day)){if(o.getBoolean("reminder",false))notify(day,"오늘 하루를 돌아볼 시간이에요","타임라인을 열어 마음과 메모를 남겨 보세요.");return;}
-                try{listenAll(this,()->stopped);}catch(Exception ignored){}
+
                 Daybook.Sources s=Daybook.sources(this,store,day);
                 List<Daybook.Photo> photos=Daybook.spread(Daybook.photos(this,Daybook.window(this,day)[0],Daybook.window(this,day)[1]),8);
                 List<Entry> extra=new ArrayList<>(s.stays);extra.addAll(s.heard);extra.addAll(s.events);

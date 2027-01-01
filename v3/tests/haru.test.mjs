@@ -1,3 +1,4 @@
+import {todayStream} from '../vault.mjs'
 import {captureSheet} from '../day.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -45,7 +46,9 @@ test('기록 탭에서 일정, 휴대폰 기록, 노트를 시간순으로 함�
   assert.deepEqual(dayItems(rows,day,feed).map(item=>item.id),['slot','recordings','note'])
   const u={day,area:'all',tab:'timeline'}
   const html=dayPanel(rows,u,feed,true)
-  assert.match(html,/회의 녹음/)
+  assert.match(todayStream(rows,u,feed),/회의 녹음/)
+  assert.doesNotMatch(todayStream(rows,u,{...feed,locked:true}),/회의 녹음/)
+  assert.doesNotMatch(html,/회의 녹음/)
   assert.doesNotMatch(html,/data-id="video"/)
   assert.match(dayPanel(rows,u,{...feed,video:true},true),/data-id="video"[^>]*>촬영 중/)
   assert.doesNotMatch(dayPanel(rows,u,{locked:true},true),/data-id="video"/)
@@ -54,7 +57,7 @@ test('기록 탭에서 일정, 휴대폰 기록, 노트를 시간순으로 함�
   assert.doesNotMatch(dayPanel(rows,u,{locked:true},true),/회의 녹음|publishDay/)
   assert.doesNotMatch(dayPanel(rows,{...u,day:'2027-01-02'},feed,true),/회의 녹음/)
   assert.match(view(empty(),u),/id="dayFeed"/)
-  assert.match(view(empty(),{...u,archive:true}),/아직 기록이 없어요/)
+  assert.match(view(empty(),{...u,tab:'today',archive:true}),/아직 기록이 없어요/)
 })
 
 test('기록 시작에서 영상 포함 네 종류를 따로 조절하고 예약한다',()=>{

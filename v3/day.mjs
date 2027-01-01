@@ -65,12 +65,13 @@ export function captureSheet(status,options,expand=false){
    '<p class="consent">주변 사람의 동의를 받고 시작하세요. 화면이 꺼져도 기록되며 알림창에서 종료할 수 있어요.</p>'+
    (status.paused?btn('log-resume','기록 계속','','primary'):btn('log-start','선택한 항목 함께 시작','','primary'))+
    '<details '+(expand?'open':'')+'><summary>자동 기록 시간 '+(schedule?status.from+' ~ '+status.to:'설정')+'</summary>'+
-   '<div class="pair"><label>매일 시작<input type="time" id="from" value="'+(status.from||options.from||'09:00')+'"></label>'+
+   '<div class="weekpick">'+[...'월화수목금토일'].map((d,i)=>'<label><input type="checkbox" name="weekdays" value="'+(i+1)+'" '+(((schedule&&status.weekdays)||options.weekdays||'1234567').includes(String(i+1))?'checked':'')+'><span>'+d+'</span></label>').join('')+'</div>'+
+   '<div class="pair"><label>시작<input type="time" id="from" value="'+(status.from||options.from||'09:00')+'"></label>'+
    '<label>종료<input type="time" id="to" value="'+(status.to||options.to||'18:00')+'"></label></div>'+
-   '<small>예약을 저장하면 체크한 항목이 매일 이 시간에 기록돼요. 현재 시간대에 해당하면 바로 시작해요. 전체 종료나 재부팅 후에는 다시 예약해 주세요.</small>'+
+   '<small>예약을 저장하면 체크한 항목이 선택한 요일의 이 시간에 기록돼요. 현재 시간대에 해당하면 바로 시작해요. 전체 종료나 재부팅 후에는 다시 예약해 주세요.</small>'+
    btn('log-schedule',schedule?'예약 변경':'예약 저장','','soft')+(schedule?btn('log-unschedule','예약 끄기','','danger'):'')+'</details>'+
    '<details><summary>기타 설정</summary><label class="source"><input type="checkbox" id="autoDay"><span>이번 일괄 기록 종료 후 건수 공유<small>완료 일정과 자동 기록 건수만 연결된 AI에 공개해요.</small></span></label>'+
-   btn('haru','기기 기록 설정','settings','soft')+btn('haru','저장한 영상','video','soft')+'</details></div>')
+   '</details></div>')
 }
 let capturing=false
 export async function captureAction(a,id,{day,rows,status,show,close,edit,refresh}){
@@ -90,7 +91,7 @@ export async function captureAction(a,id,{day,rows,status,show,close,edit,refres
  capturing=true
  try{
    const sheet=document.getElementById('captureSheet')
-   const prefs=sheet?{...checked(),from:document.getElementById('from').value,to:document.getElementById('to').value}:null
+   const prefs=sheet?{...checked(),weekdays:[...sheet.querySelectorAll('input[name=weekdays]:checked')].map(x=>x.value).join(''),from:document.getElementById('from').value,to:document.getElementById('to').value}:null
    if(prefs)localStorage.setItem(preference(uid),JSON.stringify(prefs))
    if(['start','one','schedule'].includes(a)){
      const current=await captureStatus(day)
@@ -99,8 +100,9 @@ export async function captureAction(a,id,{day,rows,status,show,close,edit,refres
      const options=a==='one'?{[id]:true}:checked()
      if(!keys.some(k=>options[k]))throw Error('기록할 항목을 선택하세요')
      if(a==='schedule'){
+       if(!prefs.weekdays)throw Error('요일을 선택하세요')
        if(!prefs.from||!prefs.to||prefs.from===prefs.to)throw Error('시작과 종료 시간을 다르게 입력해 주세요')
-       Object.assign(options,{schedule:true,from:prefs.from,to:prefs.to})
+       Object.assign(options,{schedule:true,weekdays:prefs.weekdays,from:prefs.from,to:prefs.to})
      }else{
        for(const key of keys)if(current.modes?.includes(key))delete options[key]
        if(!keys.some(k=>options[k]))throw Error('이미 기록 중이에요')

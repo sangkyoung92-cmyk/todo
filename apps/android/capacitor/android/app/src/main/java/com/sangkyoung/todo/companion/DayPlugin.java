@@ -40,6 +40,7 @@ public class DayPlugin extends Plugin {
                 result.put("paused",DayService.paused);
                 result.put("modes",DayService.modes);
                 result.put("scheduled",DayService.scheduled);
+                result.put("weekdays",DayService.weekdays);
                 result.put("from",DayService.from);
                 result.put("to",DayService.to);
             }
@@ -80,7 +81,9 @@ public class DayPlugin extends Plugin {
             if(c.getBoolean("schedule",false)){
                 String from=c.getString("from",""),to=c.getString("to","");
                 if(java.time.LocalTime.parse(from).equals(java.time.LocalTime.parse(to))){c.reject("시작과 종료 시간을 다르게 설정하세요");return;}
-                intent.putExtra("from",from).putExtra("to",to);
+                String weekdays=c.getString("weekdays","1234567");
+                if(!weekdays.matches("[1-7]{1,7}")){c.reject("예약 요일을 선택하세요");return;}
+                intent.putExtra("from",from).putExtra("to",to).putExtra("weekdays",weekdays);
             }
             getContext().startForegroundService(intent);
             c.resolve();

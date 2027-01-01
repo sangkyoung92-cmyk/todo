@@ -34,16 +34,23 @@ public final class JournalSession {
         String uid=current();
         return !uid.isEmpty() && name(uid).equals(scope(c));
     }
-    static SharedPreferences prefs(Context c,String key){
+    public static SharedPreferences prefs(Context c,String key){
         return c.getSharedPreferences(scope(c)+"-"+key,Context.MODE_PRIVATE);
     }
     static File directory(Context c){return new File(c.getFilesDir(),scope(c));}
 
+    private static volatile String granted="";
+    public static void grant(String uid){granted=uid;}
+    public static void relock(){granted="";}
     public static boolean locked(Context c){
+        return protectedTab(c)&&(granted.isEmpty()||!granted.equals(current()));
+    }
+    public static boolean protectedTab(Context c){
         return prefs(c.getApplicationContext(),"options").getBoolean("lock",false);
     }
 
     static void stop(Context c){
+        relock();
         c.stopService(new Intent(c,com.sangkyoung.todo.companion.DayService.class));
         Recorder.cancelMeeting();
         for(Class<?> cls:new Class<?>[]{LocationRecorder.class,Recorder.class,VideoRecorder.class,Nightly.class})

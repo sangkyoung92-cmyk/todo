@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
             CaptureNotice.register(this);
             registerPlugin(kr.myday.privatejournal.HaruPlugin.class);
             registerPlugin(DayPlugin.class);
+            registerPlugin(VaultPlugin.class);
         }
         super.onCreate(savedInstanceState);
     }

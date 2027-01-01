@@ -39,7 +39,7 @@ test('알 수 없는 실행일 참조 및 중복은 쓰기 전에 차단',()=>{
 test('완료 시간 누락된 이력도 원래 수행일 기준으로 열림',()=>{
  const input=structuredClone(old)
  delete input.state.scheduleEntries[0].completedAt
- const html=view(mapLegacy(input,stamp),{tab:'timeline',day:'2027-01-01',area:'all'})
+ const html=view(mapLegacy(input,stamp),{tab:'today',archive:true,day:'2027-01-01',area:'all'})
  assert.match(html,/진행 확인/)
 })
 test('대량 변환 5000개 및 비공개 원문',()=>{

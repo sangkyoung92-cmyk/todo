@@ -36,7 +36,7 @@ final class DayFeed {
 
     static JSObject read(Context context, LocalDate day) throws Exception {
         JSObject result=new JSObject();
-        if(JournalSession.prefs(context,"options").getBoolean("lock",false)){
+        if(JournalSession.locked(context)){
             result.put("locked",true);
             return result;
         }

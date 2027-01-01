@@ -615,28 +615,18 @@ public final class MainActivity extends Activity {
         LinearLayout words=col();words.setPadding(dp(14),0,dp(8),0);words.addView(heading(live?"녹음 중…":e.title,16));String[] lines=e.memo.split("\n",2);String state=live?"지금 녹음하고 있어요":(e.day.equals(day.toString())?"":e.day+" · ")+lines[0]+(e.text.isEmpty()&&options().getBoolean("listen",false)?(options().getInt("listenFail-"+e.id,0)>=3?" · 받아쓰기 실패":" · 받아쓰기 대기"):"");
         words.addView(text(state,13,MUTED));if(!e.sub.isEmpty())words.addView(text("👥 "+e.sub,13,INK));r.addView(words,new LinearLayout.LayoutParams(0,-2,1));
         r.addView(tappable(text(e.star?"★":"☆",22,e.star?FAVORITE:MUTED),e.star?"북마크 해제":"북마크",()->{try{e.star=!e.star;store.save(e);render();}catch(Exception ex){error(ex);}}),new LinearLayout.LayoutParams(dp(48),-2));
-        if(!live)r.addView(tappable(text("⋮",22,MUTED),"녹음 메뉴",()->dialog().setTitle(e.title).setItems(new String[]{"파일로 저장","삭제","받아쓰기 보기","더 정확하게 다시 받아쓰기"},(d,w)->{if(w==2)showTranscript(e);else if(w==3)relisten(e);else if(w==0){exporting=e;startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("audio/mp4").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"녹음-"+e.day+"-"+clock(e.time).replace(":","")+".m4a"),22);}else deleteRecordings(List.of(e));}).show()),new LinearLayout.LayoutParams(dp(28),-2));
+        if(!live)r.addView(tappable(text("⋮",22,MUTED),"녹음 메뉴",()->dialog().setTitle(e.title).setItems(new String[]{"파일로 저장","삭제","받아쓰기 보기"},(d,w)->{if(w==2)showTranscript(e);else if(w==0){exporting=e;startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("audio/mp4").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"녹음-"+e.day+"-"+clock(e.time).replace(":","")+".m4a"),22);}else deleteRecordings(List.of(e));}).show()),new LinearLayout.LayoutParams(dp(28),-2));
         if(lines.length>1&&!live){gap(c,8);TextView sum=text(lines[1],14,INK);sum.setMaxLines(6);sum.setEllipsize(android.text.TextUtils.TruncateAt.END);full(c,sum);tappable(sum,"받아쓰기 보기",()->showTranscript(e));}
         if(player.is(e.id)){gap(c,10);SeekBar bar=new SeekBar(this);bar.setMax(Math.max(1,player.duration()));bar.setProgress(player.position());full(c,bar);TextView pos=text(elapsed(player.position())+" / "+elapsed(player.duration()),12,MUTED);full(c,pos);
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int v,boolean user){if(user)player.seek(v);}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
             ticker.post(new Runnable(){public void run(){if(!player.is(e.id))return;bar.setProgress(player.position());pos.setText(elapsed(player.position())+" / "+elapsed(player.duration()));ticker.postDelayed(this,500);}});}
     }
     private void showTranscript(Entry e){
-        if(e.text.isEmpty()){dialog().setTitle("아직 받아쓰지 않았어요").setMessage(options().getBoolean("listen",false)?"Wi-Fi 등 조건이 맞으면 순서대로 받아써요."+(options().getString("listenError","").isEmpty()?"":"\n최근 오류: "+options().getString("listenError","")):"설정 → 녹음에서 '받아쓰기·요약'을 켜면 녹음이 끝날 때마다 누가 무슨 얘기를 했는지 정리해요.")
-            .setPositiveButton("확인",null).setNeutralButton(options().getBoolean("listen",false)?"지금 시도":null,(d,w)->{options().edit().remove("listenFail-"+e.id).apply();listenNow();}).show();return;}
+        if(e.text.isEmpty()){toast("저장된 받아쓰기 글이 없어요.");return;}
         TextView t=text(e.memo+"\n\n— 받아쓰기 —\n"+e.text,14,INK);t.setTextIsSelectable(true);t.setPadding(dp(22),dp(8),dp(22),dp(16));
         dialog().setTitle(e.title).setView(scroll(t)).setPositiveButton("닫기",null).show();
     }
     /** Re-runs one recording on the stronger timeline model; for quiet or noisy parts the cheap model gave up on. */
-    private void relisten(Entry e){
-        String model=options().getString("model",Gemini.DEFAULT_MODEL);
-        dialog().setTitle("더 정확하게 다시 받아쓸까요?").setMessage(model+" 모델로 이 녹음을 다시 보내 받아써요. 작은 소리나 시끄러운 곳의 대화를 더 잘 알아듣지만 비용이 약 2배예요 (1시간 약 200원). 지금 받아쓴 내용은 새 결과로 바뀌어요.")
-            .setNegativeButton("취소",null).setPositiveButton("다시 받아쓰기",(d,w)->job("녹음을 다시 받아쓰고 있어요.\n몇 분 걸릴 수 있어요.",()->{
-                String key=KeyVault.get(this);if(key.isBlank())throw new IllegalStateException("설정에서 Gemini API 키를 먼저 넣어 주세요.");
-                Entry fresh=Entry.parse(e.json());JSONObject r=Gemini.listen(this,key,model,Backup.photo(this,fresh.photo),Nightly.places(this,store,fresh),fresh.end-fresh.time);Nightly.apply(fresh,r);store.save(fresh);return fresh;},
-                v->{render();showTranscript((Entry)v);})).show();
-    }
-    private void listenNow(){job("녹음을 받아쓰고 있어요.\n녹음 길이에 따라 몇 분 걸릴 수 있어요.",()->Nightly.listenAll(this,()->false),v->{render();toast((Boolean)v?"일부 녹음은 받아쓰지 못했어요. 나중에 다시 시도할게요.":"받아쓰기를 마쳤어요.");});}
     private void scheduleSheet(){
         int[] s=Recorder.schedule(this);int[] start={s[0]},end={s[1]},days={s[2]};LinearLayout p=form();
         Button from=button("",false,()->{}),to=button("",false,()->{});Runnable label=()->{from.setText(String.format(Locale.KOREAN,"시작 %02d:%02d",start[0]/60,start[0]%60));to.setText(String.format(Locale.KOREAN,"종료 %02d:%02d",end[0]/60,end[0]%60)+(end[0]<=start[0]?" (다음 날)":""));};label.run();
@@ -878,13 +868,7 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("켜기",(d,w)->permission(new String[]{Manifest.permission.POST_NOTIFICATIONS},()->{options().edit().putBoolean("autoTimeline",true).apply();Nightly.scheduleDaily(this);render();})).show();});
         settingRow(auto,"🔔","돌아보기 알림",remind?"켜짐":"꺼짐",remind,()->{if(remind){options().edit().putBoolean("reminder",false).apply();Nightly.scheduleDaily(this);render();}else permission(new String[]{Manifest.permission.POST_NOTIFICATIONS},()->{options().edit().putBoolean("reminder",true).apply();Nightly.scheduleDaily(this);render();});});
         settingRow(auto,"◷","정리·알림 시간",hour+"시",false,()->pickInt("정리·알림 시간","dailyHour",new int[]{20,21,22,23},new String[]{"20시","21시","22시","23시"},22));
-        section("녹음");LinearLayout rec=group();boolean listen=options().getBoolean("listen",false),wifiOnly=options().getBoolean("wifiOnly",true);
-        settingRow(rec,"✍","받아쓰기·요약 (누구와 무슨 얘기)",listen?"켜짐":"꺼짐",listen,()->{if(listen){options().edit().putBoolean("listen",false).apply();render();return;}
-            dialog().setTitle("녹음을 받아쓰고 정리할까요?").setMessage("녹음 조각이 끝날 때마다 녹음 파일을 본인 키로 Google Gemini에 보내 받아쓰고, 무엇을 했는지·누구와 무슨 얘기를 했는지·약속을 정리해요. 처리가 끝나면 Google에 올린 파일을 바로 지워요.\n\n1시간 녹음은 약 14MB이고, 사용량에 따라 요금이 발생할 수 있어요. 대화 상대의 목소리도 함께 전송된다는 점을 기억해 주세요.").setNegativeButton("취소",null)
-                .setPositiveButton("켜기",(d,w)->{options().edit().putBoolean("listen",true).apply();Nightly.queueListen(this);render();}).show();});
-        if(listen){int pending=0;for(Entry e:store.list(null))if(e.kind.equals("녹음")&&e.text.isEmpty()&&e.end>e.time)pending++;
-            settingRow(rec,"📶","Wi-Fi에서만 보내기",wifiOnly?"켜짐":"모바일 데이터도",wifiOnly,()->{options().edit().putBoolean("wifiOnly",!wifiOnly).apply();Nightly.queueListen(this);render();});
-            settingRow(rec,"⟳","받아쓰기 대기",pending+"개 · 지금 하기",false,this::listenNow);}int split=options().getInt("splitMinutes",60),keep=options().getInt("keepDays",0);boolean builtin=options().getBoolean("builtinMic",true);
+        section("녹음");LinearLayout rec=group();int split=options().getInt("splitMinutes",60),keep=options().getInt("keepDays",0);boolean builtin=options().getBoolean("builtinMic",true);
         boolean sched=Recorder.scheduleOn(this);settingRow(rec,"⏰","예약 녹음",sched?Recorder.scheduleLabel(this)+(Recorder.armed?"":" · 멈춤"):"꺼짐",sched&&Recorder.armed,this::scheduleSheet);
         settingRow(rec,"🔔","녹음 알림 설정","상단 녹음 알림 표시 조절",false,()->{
             Recorder.createChannel(this);

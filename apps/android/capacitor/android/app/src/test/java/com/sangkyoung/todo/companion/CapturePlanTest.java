@@ -31,4 +31,13 @@ public class CapturePlanTest {
         p.change("","video photo place ");
         assertEquals("",p.current(start));
     }
+    @Test public void fridayNightRunsIntoSaturday(){
+        CapturePlan p=new CapturePlan();
+        p.weekdays="5";
+        p.schedule("voice ","23:00","07:00");
+        assertEquals("voice ",p.current(start.plusHours(3)));
+        assertEquals("",p.current(start.plusHours(8)));
+        assertEquals("",p.current(start.plusDays(1)));
+        assertEquals(start.plusWeeks(1).toInstant().toEpochMilli(),p.boundary(start.plusDays(1)));
+    }
 }
