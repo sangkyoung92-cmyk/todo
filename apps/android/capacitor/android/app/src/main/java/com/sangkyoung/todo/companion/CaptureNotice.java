@@ -31,7 +31,6 @@ public final class CaptureNotice {
     public static Notification.Builder ongoing(Context context, String id) {
         return new Notification.Builder(context, id)
             .setVisibility(Notification.VISIBILITY_SECRET)
-            .setOnlyAlertOnce(true)
-            .setOngoing(true);
+            .setOnlyAlertOnce(true);
     }
 }
