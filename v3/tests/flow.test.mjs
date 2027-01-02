@@ -68,7 +68,7 @@ test('화면 4종, 입력값 HTML 차단',()=>{
  for(const tab of ['calendar','today','project','timeline']){
    const html=view(s,{tab,day:today(),area:'all',month:true})
    assert.ok(!html.includes('<script>'))
-   assert.ok(html.includes('정리노트'))
+   assert.ok(html.includes('업무노트'))
  }
 })
 // Firestore transaction boundary double. No live credentials.
@@ -130,7 +130,7 @@ test('한 줄 입력 시간 읽기',()=>{
 })
 test('오늘 화면은 다음 할 일을 목록 안에서 한 번만 강조한다',()=>{
  const html=view(examples(),{tab:'today',day:today(),area:'all'})
- assert.equal(html.split('교육 실습 자료 검토</strong>').length,2)
+ assert.equal(html.split('교육 실습 자료 검토</strong>').length,3)
  assert.match(html,/next"[^>]*>[\s\S]*?교육 실습 자료 검토/)
  assert.match(html,/내일로/)
  assert.doesNotMatch(html,/data-a="trash"/)
@@ -140,10 +140,29 @@ test('주간 달력의 한 줄 날짜와 공통 입력창',()=>{
  const state=examples()
  for(const tab of ['today','calendar','timeline']){
    const html=view(state,{tab,day:'2026-12-31',area:'all'})
+   if(tab==='calendar'){
+     assert.equal(html.match(/class="weekColumn /g).length,7)
+     assert.match(html,/data-drop="2027-01-01"/)
+     assert.match(html,/기록과 노트/)
+     assert.doesNotMatch(html,/오늘 일정|id="quick"/)
+     continue
+   }
    assert.match(html,/<b>31<\/b>/)
    assert.match(html,/data-drop="2027-01-01"/)
    if(tab==='timeline'){assert.doesNotMatch(html,/id="quick"/);continue}
    assert.equal(html.match(/id="quick"/g).length,1)
    assert.match(html,/비공개 메모/)
  }
+})
+
+test('주간과 월간은 선택한 주의 일정과 기록을 날짜별로 한 번씩 표시한다',()=>{
+ const state=examples()
+ const ui={tab:'calendar',day:today(),area:'all'}
+ const week=view(state,ui)
+ assert.match(week,/weekEvent/)
+ assert.match(week,/weekText/)
+ assert.match(week,/data-a="addOn"/)
+ const month=view(state,{...ui,month:true})
+ assert.match(month,/monthTotal/)
+ assert.doesNotMatch(month,/weekBoard|오늘 일정/)
 })

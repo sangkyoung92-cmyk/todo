@@ -16,14 +16,14 @@ export function todayStream(rows,u,feed){
  const items=dayItems(rows,u.day,feed?.locked?null:feed,u.area).filter(x=>x.kind!=='일정'||x.title.includes(' · 완료 · '))
  const list=items.map(x=>{
    const local=x.local
-   const title=local?x.kind==='위치'?'위치 기록':x.title:x.title
+   const title=local?x.kind==='위치'?'위치 기록':x.title:x.title.slice(0,160)+(x.title.length>160?'…':'')
    return btn(local?'vault-jump':x.action,'<time>'+esc(x.time||'—')+'</time><span><small>'+esc(x.kind)+(x.private?' · 비공개':'')+'</small><strong>'+esc(title)+'</strong></span>'+icon('next'),local?({영상:'gallery',사진:'gallery',녹음:'voice',위치:'route'}[x.kind]||'summary'):x.id,'day-event')
  }).join('')
  return (feed?.vault?.summary?summary(feed.vault.summary):'')+
    (feed?.locked?btn('vault-jump','잠긴 원본 보기','summary','soft'):'')+
    (feed?.day&&!feed.locked?btn('mood',esc(feed.mood||'기분 남기기'),'','mood'):'')+
    (list||empty('완료한 일과 남긴 메모가 시간순으로 모여요.'))+
-   '<div class="line">'+btn('vault-jump',feed?.vault?.summary?'요약 다시 보기':'기록 요약하기','summary','soft')+btn('dayMode','전체 기록','archive')+'</div>'
+   (globalThis.Capacitor?.isNativePlatform?.()?'<div class="line">'+btn('vault-jump',feed?.vault?.summary?'요약 다시 보기':'기록 요약하기','summary','soft')+btn('dayMode','전체 기록','archive')+'</div>':'')
 }
 export function vaultBody(u,feed){
  const section=u.section||'summary',v=feed.vault||{},media=(v.media||[]).slice().sort((a,b)=>a.time.localeCompare(b.time))
@@ -53,6 +53,8 @@ export function vaultBody(u,feed){
    body='<h2>자동 기록</h2>'+btn('log-timer','기록 항목 · 요일 · 시간'+icon('next'),'','wide setting')+
     '<h3>개인정보 보호</h3>'+btn('vault-lock','기록 탭 잠금 <b>'+(v.protectedTab?'켜짐':'꺼짐')+'</b>','','wide setting')+
     '<small>지문 또는 휴대폰 화면 잠금으로 인증해요. 오늘과 달력에는 요약만 남아요.</small>'+
+    '<h3>PC · 연결된 AI</h3>'+btn('importJournal','오롯이 글 동기화','','soft wide')+
+    '<small>글은 계정에 복사돼요. 잠금은 기기 원본에 적용돼요.</small>'+
     '<h3>요약 AI · Gemini</h3><label>API 키<input type="password" id="vaultKey" autocomplete="off" placeholder="'+(v.hasKey?'저장됨 · 변경할 때만 입력':'개인 API 키')+'"></label>'+
     '<label>모델<input id="vaultModel" value="'+esc(v.model)+'"></label><label>요약 지시문<textarea id="vaultPrompt" maxlength="3000">'+esc(v.prompt)+'</textarea></label>'+
     '<div class="line">'+(v.hasKey?btn('vault-erase','키 삭제','','danger'):'')+btn('vault-save','AI 설정 저장','','primary')+'</div>'+

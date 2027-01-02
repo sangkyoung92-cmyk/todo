@@ -97,6 +97,42 @@ public final class VaultPlugin extends Plugin {
             c.resolve(out);
         }catch(Exception e){c.reject("기기 보관함을 열 수 없어요");}
     }
+    @PluginMethod public void journalText(PluginCall call){
+        try{
+            guard(call);
+            String date=call.getString("date","");
+            JSObject out=new JSObject();
+            try(Store store=new Store(getContext().getApplicationContext())){
+                if(date.isEmpty()){
+                    org.json.JSONArray days=new org.json.JSONArray();
+                    try(android.database.Cursor cursor=store.getReadableDatabase().rawQuery(
+                            "SELECT day FROM entries UNION SELECT day FROM moods ORDER BY day DESC",null)){
+                        while(cursor.moveToNext())days.put(cursor.getString(0));
+                    }
+                    out.put("days",days);
+                }else{
+                    LocalDate.parse(date);
+                    StringBuilder text=new StringBuilder();
+                    String mood=store.mood(date);
+                    if(!mood.equals("아직 고르지 않았어요"))text.append("기분 · ").append(mood).append('\n');
+                    int count=0;
+                    for(kr.myday.privatejournal.Entry item:store.list(date)){
+                        text.append(java.time.Instant.ofEpochMilli(item.time).atZone(java.time.ZoneId.of("Asia/Seoul"))
+                            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))).append(" · ").append(item.kind);
+                        for(String field:new String[]{item.title,item.sub,item.memo,item.question,item.text}){
+                            if(!field.isBlank())text.append('\n').append(field.trim());
+                        }
+                        text.append("\n\n");
+                        count++;
+                    }
+                    out.put("text",text.toString().trim());
+                    out.put("count",count);
+                }
+            }
+            guard(call);
+            call.resolve(out);
+        }catch(Exception e){call.reject("기록 잠금을 풀고 계정을 확인해 주세요.");}
+    }
     @PluginMethod public void configure(PluginCall c){
         try{
             guard(c);

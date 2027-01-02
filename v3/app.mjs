@@ -156,6 +156,15 @@ function search(){
 }
 async function act(a,id){
  if(a==='close')return close()
+ if(a==='importJournal'){
+   if(scope()==='practice')return act('account')
+   await flush()
+   const uid=scope()
+   const {syncText}=await import('./sync-text.mjs')
+   const result=await syncText({uid,read,save,scope,show,frame,dialog})
+   if(uid===scope()&&result&&dialog.querySelector('#syncProgress')){state=result.state;close();draw();say(result.message)}
+   return
+ }
  if(a==='discard'){
    const next=await read()
    dirty=false
@@ -262,7 +271,7 @@ async function act(a,id){
  if(a==='undo')return commit({action:'undo'})
  if(a==='history')return history()
  if(a==='search')return search()
- if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<small>정리노트 3.2.0</small><a href="../index.html?legacy=1">이전 앱 열기</a>':'<a href="../index.html?legacy=1">이전 화면 열기</a>')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
+ if(a==='account')return show(frame('저장 공간',(window.Capacitor?.isNativePlatform?.()?'<small>정리노트 3.2.1</small><a href="../index.html?legacy=1">이전 앱 열기</a>':'<a href="../index.html?legacy=1">이전 화면 열기</a>')+'<p>'+(scope()==='practice'?'이 브라우저에만 저장되는 예시 공간입니다. 실제 계정과 분리되어 있어요.':'Firebase 계정에 연결되어 있어요.')+'</p>'+(scope()!=='practice'?btn('logout','로그아웃'):api?(window.Capacitor?.isNativePlatform?.()?'':btn('existing','기존 정리노트 계정으로 계속'))+btn('login','Google 계정 연결','','primary')+'<form id="emailLogin"><label>이메일<input type="email" name="email" autocomplete="username" required></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><button>이메일 로그인</button></form>':'<small>서버 연결 전 · 실제 계정 사용 안 함</small>')+btn('history',icon('history')+'변경 이력')+btn('refresh','새로고침')))
  if(a==='login'||a==='existing'||a==='logout'){
    await leaveVault()
    await stopDay()
@@ -271,7 +280,7 @@ async function act(a,id){
  }
  if(a==='refresh')state=await read()
  if(a==='nav'){
-   if(id==='today'&&u.tab==='today')u.day=today()
+   if(id==='today')u.day=today()
    if(u.tab==='timeline'&&id!=='timeline'){feedRequest++;feed=null;paintFeed();await leaveVault();u.section='summary';u.tiles=false}
    u.tab=id
    u.archive=false
@@ -288,7 +297,7 @@ async function act(a,id){
    window.scrollTo(0,0)
  }
  if(['day','now','prev','next','datePicker'].includes(a))u.tiles=false
- if(a==='day')u.day=id
+ if(a==='day'||a==='pickLogs')u.day=id
  if(a==='now')u.day=today()
  if(a==='week'||a==='month')u.month=a==='month'
  if(a==='prev'||a==='next'){
@@ -301,6 +310,10 @@ async function act(a,id){
  }
  close()
  draw()
+ if(u.tab==='calendar'&&(a==='pickLogs'||a==='day'&&(u.month||matchMedia('(max-width:960px)').matches))){
+   document.querySelector('.pickedLine')?.scrollIntoView({block:'start'})
+ }
+ if(u.tab==='calendar'&&['nav','week','month','prev','next','now'].includes(a))window.scrollTo(0,0)
 }
 document.onpointerdown=e=>{
  if(e.target.closest('[data-a="extract"]')&&$('body')){
