@@ -138,7 +138,7 @@ export function view(state,u){
  const overdue=slots.filter(s=>!s.done&&s.date<day)
  const due=tasks.filter(t=>t.status!=='done'&&t.due&&t.due<=day&&![...list,...overdue].some(s=>s.task===t.id))
  const archive=()=>top('<h1>전체 기록</h1>',areas+btn('dayMode','돌아가기','day','soft'))+'<div class="card">'+(stream()||blank('아직 기록이 없어요'))+'</div>'
- const journal=()=>heading+'<div id="dayFeed">'+dayPanel(state.rows,u,null,native)+'</div>'
+ const journal=()=>!native?heading+'<div class="line"><h2>전체 기록</h2>'+areas+btn('newRecord','＋ 기록','','primary')+'</div>'+'<div class="card">'+(stream()||blank('아직 기록이 없어요'))+'</div>':heading+'<div id="dayFeed">'+dayPanel(state.rows,u,null,native)+'</div>'
  const content=u.archive&&u.tab!=='timeline'?archive():u.tab==='today'?heading+briefing+'<div class="split"><div>'+daily(areas)+(overdue.length?'<section class="more"><h2>이전 미완료 · '+overdue.length+'건</h2>'+rows(overdue)+'</section>':'')+(due.length?'<section class="more"><h2>마감 확인</h2>'+rows(due)+'</section>':'')+'</div>'+rail+'</div>':u.tab==='calendar'?calendar():u.tab==='project'?project():journal()
  return `<nav aria-label="주 메뉴"><div class="logo">정리노트</div><div class="links">${nav}</div>
  <div class="sideprojects"><div class="line"><small>프로젝트</small>${btn('newProject',icon('plus'),'','','새 프로젝트')}</div>${projects.map(p=>btn('project',dot(p)+esc(p.title),p.id,u.tab==='project'&&u.project===p.id?'active':'')).join('')}</div>
